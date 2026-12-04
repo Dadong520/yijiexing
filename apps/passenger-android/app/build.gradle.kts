@@ -8,8 +8,8 @@ android {
         applicationId = "cn.hbzjhs.dc.passenger.cloud"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "1.1.27-experience"
+        versionCode = 30
+        versionName = "1.1.28-experience"
         buildConfigField("String", "CLOUD_API_ORIGIN", "\"$cloudOrigin\"")
     }
     // Compress native map libraries in sideload APKs; AGP sets extraction for installation.
