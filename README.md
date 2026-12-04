@@ -2,6 +2,20 @@
 
 本仓库保存司机Android、乘客Android、乘客微信小程序、Web管理后台、共享体验后端及对应测试/发布证据。历史冻结目录仅供追溯，不代表当前源码或运行状态。
 
+## 当前体验版（2026-12-04）
+
+[PR #63](https://github.com/Dadong520/yijiexing/pull/63) 已合并到 `main`。运营后台、乘客端和司机端已上线 UI v2.0，司机听单页支持日夜切换，两个 Android 应用均支持应用内更新。
+
+| 项目 | 当前版本 | 入口 |
+|---|---|---|
+| 乘客 Android | `1.1.27-experience`（29） | [下载乘客端 APK](https://yijiexing-demo.hbzjhs.xyz/download-passenger.apk) |
+| 司机 Android | `0.3.28-cloud`（31） | [下载司机端 APK](https://yijiexing-demo.hbzjhs.xyz/download.apk) |
+| 运营管理后台 | UI v2.0，沿用原账号 | [打开后台](https://demo-admin.hbzjhs.xyz/) |
+| 体验 API | 健康检查与应用更新清单 | [服务状态](https://yijiexing-demo.hbzjhs.xyz/health) · [更新清单](https://yijiexing-demo.hbzjhs.xyz/download-manifest.json) |
+| 微信小程序 | 仓库提供源码 | [小程序目录](candidates/passenger-miniprogram-0.1.0/miniprogram) |
+
+已装旧版的用户需先下载对应 APK 覆盖安装一次。装上含更新功能的版本后，后续可在应用内更新。本批保留原包名和签名，已通过公开整包下载核对更新清单中的文件大小与 SHA-256。[发布回执](coordination/evidence/UIV-20261204-01/release/FINAL-RELEASE-RECEIPT.json)
+
 ## 长期项目从这里接手
 
 **先读 [AGENTS.md](AGENTS.md) 与 [START_HERE](coordination/START_HERE.md)。** 项目记忆、预警和换会话方案见[MEMORY_POLICY](coordination/MEMORY_POLICY.md)，新对话可复制[接手指令](coordination/NEW_CHAT_PROMPT.txt)。用户只向coordinator提需求，角色登记见SESSION_REGISTRY.json。禁止把旧副本覆盖中央状态，或每次恢复遍历全部历史。
@@ -10,7 +24,7 @@
 - 活跃任务：[BOARD](coordination/BOARD.json)；长期决定：[DECISIONS](coordination/DECISIONS.md)；角色细节：handoffs；契约：contracts。
 - 恢复与提交检查：`python3 tools/check_coordination.py --memory-role <role> --session-id <真实会话ID>`；检查器不测量模型内部上下文，不等于业务验收。
 
-## 11月21日司乘 Android 体验版（乘客28、司机30）
+## 11月21日司乘 Android 体验版（历史乘客28、司机30）
 
 [PR61](https://github.com/Dadong520/yijiexing/pull/61) 已合并。乘客侧更新选址、订单和投诉图片预览；司机侧更新竞抢倒计时、接驾联系、位置同步和钱包。乘客 `1.1.26-experience`（28）、司机 `0.3.27-cloud`（30），可覆盖升级。
 
@@ -144,15 +158,7 @@ Claude Code已真实接入并完成主力实现，Gemini按用户决定暂时停
 
 固定产品7d6dc6014906c80be87b39f4433ec494ae067098已完成13图涉及页面改造与三类持久默认项，乘客1.1.15-experience/code17，司机不变。详情首屏金额取消、整页行程设置保草稿、紧凑列表/空态、联系帮助页、回执和投诉层级均经隔离模拟器复核；本地数据为合成场景。默认HTTP6组、兼容13组、运营7组、Android31与构建、mini74组件等同、独立版本/签名/Key0检查通过，见[本轮独立验收](coordination/evidence/PUI-20261028-01/INDEPENDENT_ACCEPTANCE.md)。[PR32](https://github.com/Dadong520/yijiexing/pull/32)已合并主分支a542f6640681956f330e91bc67ecf2f62cfcbda8；API/后台新版100%，乘客固定APK已更新并完成HTTPS整包、原签名回读。发布前后39旧单全部存储字段一致，实际部署与边界见[本轮发布回执](coordination/evidence/PUI-20261028-01/release/FINAL-RELEASE-REPORT.md)。
 
-## 当前入口与修改意见2.0首批能力
-
-| 项目 | 已发布与核验 | 入口 |
-|---|---|---|
-| 司机Android | 0.3.27-cloud / code30，原签名 | [司机快速入口](https://user-test---driver-demo-phfgquzmua-uw.a.run.app/download) |
-| 乘客Android | 1.1.26-experience / code28，原签名 | [乘客快速入口](https://user-test---driver-demo-phfgquzmua-uw.a.run.app/download-passenger) |
-| Web后台 | 继续使用原账号密码 | https://demo-admin.hbzjhs.xyz/ |
-| 体验API | 同一持久数据与HTTPS域名 | https://yijiexing-demo.hbzjhs.xyz |
-| 微信小程序 | 源码74测试通过；缺AppID，未微信编译/真机/发布 | candidates/passenger-miniprogram-0.1.0/miniprogram |
+## 《修改意见 2.0》首批能力（历史发布）
 
 首批完成公司与客服电话、公告草稿发布撤回、地区乘客功能发布开关和三证提前60天提醒/新证审核替换。后台位置：**平台运维→公告管理、公司与客服电话、乘客端功能配置；司机管理→资质到期提醒**。原32类保留在**配置与治理→历史草稿与人工记录**。
 
