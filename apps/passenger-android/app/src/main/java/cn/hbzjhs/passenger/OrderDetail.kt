@@ -132,7 +132,7 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
         if (cancellable)
           OutlinedButton(
             onClick = { if (pickShield.allows()) { cancelChoice = "行程计划有变"; cancelOther = ""; dialog = "cancel" } },
-            enabled = !busy && !pickShield.active,
+            enabled = !busy,
             modifier = (if (payable) Modifier.weight(1f) else Modifier.fillMaxWidth()).fillMaxHeight().heightIn(min = 50.dp),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, if (busy) Line else DangerLine),
@@ -145,7 +145,7 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
           GradientButton(
             if (negotiated) "核对第 ${o.optInt("quoteVersion")} 版并支付 ¥${money(o.optLong("fare"))}"
             else "去支付 ¥${money(o.optLong("fare"))}",
-            !busy && !pickShield.active,
+            !busy,
             modifier = Modifier.weight(if (cancellable) 1.6f else 1f).fillMaxHeight(),
           ) {
             if (!pickShield.allows()) return@GradientButton
@@ -217,14 +217,21 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
           HorizontalDivider(color = DividerTone)
           Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Text(
-                if (o.optBoolean("destinationPending")) "费用待定"
-                else "¥${money(o.optLong("fare"))}",
-                fontSize = 34.sp,
-                lineHeight = 40.sp,
-                fontWeight = FontWeight.Bold,
-                color = BrandStrong,
-              )
+              if (o.optBoolean("destinationPending")) {
+                Text(
+                  "费用待定",
+                  fontSize = 32.sp,
+                  lineHeight = 38.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = BrandStrong,
+                )
+              } else {
+                FareAmountText(
+                  money(o.optLong("fare")),
+                  color = BrandStrong,
+                  majorSizeSp = 32f,
+                )
+              }
               if (paid) {
                 Box(
                   Modifier
@@ -248,15 +255,23 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
         OutstandingPaymentNotice { openOrder(unpaidOther.text("id")) }
       // The amount gets its own full-width line so small screens and large fonts never split it; the
       // two helper buttons wrap on the line below instead of squeezing it.
-      Text(
-        if (o.optBoolean("destinationPending")) "费用待定"
-        else "¥${money(o.optLong("fare"))}",
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        fontWeight = FontWeight.Bold,
-        color = BrandStrong,
-        modifier = Modifier.fillMaxWidth(),
-      )
+      if (o.optBoolean("destinationPending")) {
+        Text(
+          "费用待定",
+          fontSize = 26.sp,
+          lineHeight = 32.sp,
+          fontWeight = FontWeight.Bold,
+          color = BrandStrong,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      } else {
+        FareAmountText(
+          money(o.optLong("fare")),
+          color = BrandStrong,
+          majorSizeSp = 26f,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
       FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Gap.S),
@@ -387,12 +402,46 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
           if (sortLow) o.rows("bids").sortedBy { it.optLong("amount") }
           else o.rows("bids").sortedByDescending { it.text("createdAt") }
         if (bids.isEmpty()) Note("暂无司机报价；保持此页即可自动获取新报价。")
+        val minBidAmount = bids.minOfOrNull { it.optLong("amount") }
         bids.forEach { b ->
-          HorizontalDivider()
-          Text(b.text("plate"), fontWeight = FontWeight.Bold, fontSize = TypeScale.Title)
-          Text("${b.text("name")} · ${b.text("vehicleModel")}", color = Muted)
-          Text("¥${money(b.optLong("amount"))}", fontSize = TypeScale.Page, fontWeight = FontWeight.Bold, color = Teal)
-          ActionButton("选择此司机", !busy) { choose = b }
+          val bidAmount = b.optLong("amount")
+          val isLowest = minBidAmount != null && bidAmount == minBidAmount
+          Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (isLowest) BrandSoft.copy(alpha = 0.45f) else SurfaceMuted,
+            border = BorderStroke(
+              if (isLowest) 1.dp else 0.5.dp,
+              if (isLowest) Teal.copy(alpha = 0.4f) else DividerTone,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PlateBadge(b.text("plate"))
+                    if (isLowest && bids.size > 1) {
+                      Box(
+                        Modifier
+                          .clip(RoundedCornerShape(6.dp))
+                          .background(BrandSoft)
+                          .padding(horizontal = 6.dp, vertical = 2.dp),
+                      ) {
+                        Text("最低价", color = BrandStrong, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                      }
+                    }
+                  }
+                  Text("${b.text("name")} · ${b.text("vehicleModel")}", color = Muted, fontSize = 13.sp)
+                }
+                FareAmountText(money(bidAmount), color = BrandStrong, majorSizeSp = 20f)
+              }
+              GradientButton("选择此司机", !busy) { choose = b }
+            }
+          }
         }
       }
     Panel("费用明细") {

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -100,7 +101,13 @@ object AppUpdateRules {
   fun hexDigest(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 }
 
-private suspend fun fetchLatestPassengerRelease(origin: String): AppUpdateRelease? = withContext(Dispatchers.IO) {
+internal object PassengerUpdateRequests {
+  var serial by mutableIntStateOf(0)
+  var status by mutableStateOf("")
+  fun request() { serial++ }
+}
+
+private suspend fun fetchPassengerReleaseChecked(origin: String): Result<AppUpdateRelease?> = withContext(Dispatchers.IO) {
   runCatching {
     val cleanOrigin = origin.trim().trimEnd('/')
     val conn = URL("$cleanOrigin/download-manifest.json").openConnection() as HttpURLConnection
@@ -109,7 +116,8 @@ private suspend fun fetchLatestPassengerRelease(origin: String): AppUpdateReleas
     conn.connectTimeout = 6_000
     conn.readTimeout = 8_000
     try {
-      if (conn.responseCode != 200) return@runCatching null
+      val code = conn.responseCode
+      check(code == 200) { "更新服务响应异常 ($code)" }
       val body = conn.inputStream.use { input ->
         val output = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(4096)
@@ -119,7 +127,7 @@ private suspend fun fetchLatestPassengerRelease(origin: String): AppUpdateReleas
           output.write(buffer, 0, count)
         }
         output.toByteArray()
-      }.takeIf { it.size <= 64 * 1024 }?.toString(Charsets.UTF_8) ?: return@runCatching null
+      }.takeIf { it.size <= 64 * 1024 }?.toString(Charsets.UTF_8) ?: error("更新清单内容异常")
       AppUpdateRules.parse(
         rawJson = body,
         role = "passenger",
@@ -130,8 +138,13 @@ private suspend fun fetchLatestPassengerRelease(origin: String): AppUpdateReleas
     } finally {
       conn.disconnect()
     }
-  }.getOrNull()
+  }.onFailure { err ->
+    if (err is CancellationException) throw err
+  }
 }
+
+private suspend fun fetchLatestPassengerRelease(origin: String): AppUpdateRelease? =
+  fetchPassengerReleaseChecked(origin).getOrNull()
 
 private suspend fun downloadAndVerifyPassengerApk(
   context: Context,
@@ -232,9 +245,36 @@ fun PassengerAutoUpdatePrompt() {
   var downloadedApk by remember { mutableStateOf<File?>(null) }
   var statusError by remember { mutableStateOf<String?>(null) }
   var needPermissionHint by remember { mutableStateOf(false) }
+  var lastManual by remember { mutableIntStateOf(PassengerUpdateRequests.serial) }
+  val manual = PassengerUpdateRequests.serial
 
   LaunchedEffect(Unit) {
     release = fetchLatestPassengerRelease(BuildConfig.CLOUD_API_ORIGIN)
+  }
+  LaunchedEffect(manual) {
+    if (manual != lastManual) {
+      lastManual = manual
+      PassengerUpdateRequests.status = "正在检查更新…"
+      fetchPassengerReleaseChecked(BuildConfig.CLOUD_API_ORIGIN)
+        .onSuccess { rel ->
+          if (rel != null) {
+            if (release?.versionCode != rel.versionCode) {
+              downloadedApk = null
+              statusError = null
+              needPermissionHint = false
+            }
+            release = rel
+            dismissed = false
+            PassengerUpdateRequests.status = "发现新版本 ${rel.versionName}"
+          } else {
+            PassengerUpdateRequests.status = "当前已是最新版本 (${BuildConfig.VERSION_NAME})"
+          }
+        }
+        .onFailure { err ->
+          if (err is CancellationException) throw err
+          PassengerUpdateRequests.status = "检查失败，请确认网络后重试"
+        }
+    }
   }
 
   val target = release ?: return
