@@ -195,6 +195,26 @@ class DistributionIntegration(unittest.TestCase):
         self.assertEqual(blob.ranges,[])
         self.assertEqual(self.remote.reads,0)
 
+    def test_download_manifest_serves_fixed_json_and_blocks_queries_and_admin(self):
+        from distribution import GCSFixedManifest, MANIFEST_OBJECT
+        payload=b'{"passenger":{"versionCode":29,"versionName":"1.1.27-experience","downloadPath":"/download-passenger.apk"},"driver":{"versionCode":31,"versionName":"0.3.28-cloud","downloadPath":"/download.apk"}}'
+        blob=Blob(data=payload)
+        bucket=Bucket(blob)
+        self.driver.manifest_source=GCSFixedManifest(bucket)
+        headers,body=self.get('/download-manifest.json',200)
+        self.assertEqual(body,payload)
+        self.assertIn('application/json',headers['Content-Type'])
+        self.assertEqual(headers['Cache-Control'],'no-store')
+        self.assertEqual(bucket.names,[MANIFEST_OBJECT])
+        _,head_body=self.get('/download-manifest.json',200,head=True)
+        self.assertEqual(head_body,b'')
+        self.get('/download-manifest.json?file=other',400)
+        self.driver.manifest_source=None
+        self.get('/download-manifest.json',404)
+        admin=self.start('admin')
+        self.get('/download-manifest.json',404,server=admin)
+        self.assertEqual(self.remote.reads,0)
+
 
 if __name__=='__main__':
     unittest.main()

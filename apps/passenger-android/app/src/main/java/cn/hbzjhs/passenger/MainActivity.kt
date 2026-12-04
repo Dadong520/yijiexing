@@ -345,6 +345,7 @@ fun PassengerApp(
     selected = it
     page = "home"
   }
+  PassengerAutoUpdatePrompt()
   if (settings) SettingsDialog(store, configured) { settings = false }
 }
 
