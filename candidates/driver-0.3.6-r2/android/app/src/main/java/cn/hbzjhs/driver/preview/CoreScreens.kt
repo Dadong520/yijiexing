@@ -1294,6 +1294,7 @@ fun ConnectedTrip(
                     order.participationCancelled,
                 ),
                 collapsedLabel = "显示行程操作",
+                initialValue = if (order.stage == Stage.PICKUP) MapPanelValue.Collapsed else MapPanelValue.Half,
                 map = { mapModifier ->
                     InAppNavigationPanel(
                         decision = decision,
@@ -1302,7 +1303,9 @@ fun ConnectedTrip(
                         onExit = onExitNavigation,
                     )
                 },
-                bottomBar = tripActions,
+                floatingAction = if (showContactFab) ({
+                    PassengerContactFab(order, store, compactAfterIntro = true)
+                }) else null,
             ) {
                 Box(Modifier.fillMaxSize()) {
                     LazyColumn(
@@ -1337,15 +1340,10 @@ fun ConnectedTrip(
                                 }
                             }
                     }
-                    if (showContactFab) {
-                        PassengerContactFab(
-                            order,
-                            store,
-                            Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 12.dp),
-                        )
-                    }
                 }
             }
+            // Navigation keeps the current operation reachable even with the panel fully collapsed.
+            tripActions()
         }
     } else
     Column(Modifier.fillMaxSize()) {

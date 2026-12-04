@@ -185,11 +185,13 @@ fun MapPanelLayout(
     halfMapFraction: Float = 0.46f,
     minHalfContent: Dp = 160.dp,
     containerColor: Color = Page,
+    initialValue: MapPanelValue = MapPanelValue.Half,
     map: @Composable (Modifier) -> Unit,
     bottomBar: (@Composable () -> Unit)? = null,
+    floatingAction: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val panel = rememberSaveable(saveKey, saver = MapPanelState.PanelSaver) { MapPanelState(MapPanelValue.Half) }
+    val panel = rememberSaveable(saveKey, saver = MapPanelState.PanelSaver) { MapPanelState(initialValue) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     var handlePx by remember { mutableIntStateOf(0) }
@@ -288,6 +290,12 @@ fun MapPanelLayout(
                                 .onSizeChanged { if (it.height > 0) barPx = it.height },
                         ) { bottomBar() }
                 }
+            }
+        }
+        if (floatingAction != null) {
+            val inset = with(density) { (if (fullscreen) handle else bar).toDp() }
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = inset + 12.dp)) {
+                floatingAction()
             }
         }
     }
