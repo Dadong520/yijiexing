@@ -2,6 +2,7 @@ package cn.hbzjhs.driver.preview
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -32,6 +33,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
+import kotlinx.coroutines.CancellationException
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -62,18 +65,19 @@ object DriverUpdateRules {
         val entry = root.optJSONObject(role) ?: return null
         val remoteCode = entry.optInt("versionCode", 0)
         if (remoteCode <= currentVersionCode) return null
-        val cleanOrigin = origin.trim().trimEnd('/')
-        if (!cleanOrigin.startsWith("https://") && !cleanOrigin.startsWith("http://127.0.0.1") && !cleanOrigin.startsWith("http://10.0.2.2")) {
-            return null
-        }
-        val path = entry.optString("downloadPath", defaultDownloadPath).trim().ifBlank { defaultDownloadPath }
-        if (!path.startsWith("/") || path.contains("..") || path.contains("?") || path.contains("://")) {
-            return null
-        }
-        val sha = entry.optString("sha256", "").trim().lowercase()
-        if (sha.isNotEmpty() && !SHA256_REGEX.matches(sha)) return null
-        val versionName = entry.optString("versionName", "v$remoteCode").trim().ifBlank { "v$remoteCode" }
-        val bytes = entry.optLong("bytes", 0L).coerceAtLeast(0L)
+            val cleanOrigin = origin.trim().trimEnd('/')
+        val uri = runCatching { URI(cleanOrigin) }.getOrNull() ?: return null
+        if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null ||
+            !uri.path.isNullOrEmpty() || uri.query != null || uri.fragment != null
+        ) return null
+        val path = entry.optString("downloadPath")
+        if (path != "/download.apk" || path != defaultDownloadPath) return null
+        val sha = entry.optString("sha256")
+        if (!SHA256_REGEX.matches(sha)) return null
+        val bytes = entry.optLong("bytes", 0L)
+        if (bytes !in 1L..(128L * 1024 * 1024)) return null
+        val versionName = entry.optString("versionName").trim()
+        if (versionName.isEmpty()) return null
         val notes = entry.optString("notes", "界面体验升级与常规优化").trim().ifBlank { "界面体验升级与常规优化" }
         val forceUpdate = entry.optBoolean("forceUpdate", false)
         return DriverUpdateRelease(
@@ -99,15 +103,23 @@ object DriverUpdateRules {
 private suspend fun fetchLatestDriverRelease(origin: String): DriverUpdateRelease? = withContext(Dispatchers.IO) {
     runCatching {
         val cleanOrigin = origin.trim().trimEnd('/')
-        val conn = (URL("$cleanOrigin/download-manifest.json").openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 6_000
-            readTimeout = 8_000
-            setRequestProperty("Cache-Control", "no-cache")
-        }
+        val conn = URL("$cleanOrigin/download-manifest.json").openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = false
+        conn.useCaches = false
+        conn.connectTimeout = 6_000
+        conn.readTimeout = 8_000
         try {
             if (conn.responseCode != 200) return@runCatching null
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val body = conn.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                while (output.size() <= 64 * 1024) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }.takeIf { it.size <= 64 * 1024 }?.toString(Charsets.UTF_8) ?: return@runCatching null
             DriverUpdateRules.parse(
                 rawJson = body,
                 role = "driver",
@@ -128,50 +140,66 @@ private suspend fun downloadAndVerifyDriverApk(
 ): File = withContext(Dispatchers.IO) {
     val dir = File(context.cacheDir, "updates").apply { mkdirs() }
     val target = File(dir, "yijiexing-driver-v${release.versionCode}.apk")
-    val temp = File(dir, "yijiexing-driver-v${release.versionCode}.apk.part")
-    if (temp.exists()) temp.delete()
-    val conn = (URL(release.downloadUrl).openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"
-        connectTimeout = 15_000
-        readTimeout = 30_000
-        setRequestProperty("Cache-Control", "no-cache")
-    }
+    val conn = URL(release.downloadUrl).openConnection() as HttpURLConnection
+    conn.instanceFollowRedirects = false
+    conn.useCaches = false
+    conn.connectTimeout = 15_000
+    conn.readTimeout = 30_000
+    val temp = File.createTempFile("update-", ".apk", dir)
     try {
         check(conn.responseCode == 200) { "下载服务暂不可用（HTTP ${conn.responseCode}）" }
-        val expectedLen = if (release.bytes > 0L) release.bytes else conn.contentLengthLong
+        val expectedLen = release.bytes
+        check(conn.contentLengthLong < 0 || conn.contentLengthLong == expectedLen) { "安装包大小与清单不一致" }
         val digest = MessageDigest.getInstance("SHA-256")
         var downloaded = 0L
+        var lastPercent = -1
         val buffer = ByteArray(64 * 1024)
         conn.inputStream.use { input ->
             FileOutputStream(temp).use { output ->
                 while (true) {
                     val n = input.read(buffer)
                     if (n <= 0) break
+                    check(downloaded + n <= expectedLen) { "安装包超出清单大小" }
                     output.write(buffer, 0, n)
                     digest.update(buffer, 0, n)
                     downloaded += n
-                    if (expectedLen > 0L) {
-                        val pct = (downloaded.toFloat() / expectedLen.toFloat()).coerceIn(0f, 1f)
-                        withContext(Dispatchers.Main) { onProgress(pct) }
+                    val progress = downloaded.toFloat() / expectedLen.toFloat()
+                    val percent = (progress * 100).toInt()
+                    if (percent != lastPercent) {
+                        lastPercent = percent
+                        withContext(Dispatchers.Main) { onProgress(progress) }
                     }
                 }
             }
         }
-        if (release.sha256.isNotEmpty()) {
-            val actual = DriverUpdateRules.hexDigest(digest.digest())
-            if (actual != release.sha256) {
-                temp.delete()
-                error("安装包校验未通过，请重试下载")
-            }
-        }
+        check(downloaded == expectedLen) { "安装包下载不完整" }
+        check(DriverUpdateRules.hexDigest(digest.digest()) == release.sha256) { "安装包校验未通过，请重试下载" }
+        checkUpdateIdentity(context, temp, release.versionCode)
         if (target.exists()) target.delete()
         check(temp.renameTo(target)) { "安装包保存失败，请检查存储空间" }
         target
-    } catch (t: Throwable) {
-        temp.delete()
-        throw t
     } finally {
+        temp.delete()
         conn.disconnect()
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun checkUpdateIdentity(context: Context, file: File, expectedVersion: Int) {
+    val manager = context.packageManager
+    val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+        PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+    val installed = manager.getPackageInfo(context.packageName, flags)
+    val archive = manager.getPackageArchiveInfo(file.absolutePath, flags)
+    check(archive != null && archive.packageName == context.packageName &&
+        archive.versionCode == expectedVersion && archive.versionCode > installed.versionCode
+    ) { "安装包与当前应用或更新版本不匹配" }
+    fun signers(info: android.content.pm.PackageInfo): Set<android.content.pm.Signature> =
+        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+            info.signingInfo?.apkContentsSigners else info.signatures).orEmpty().toSet()
+    val installedSigners = signers(installed)
+    check(installedSigners.isNotEmpty() && installedSigners == signers(archive)) {
+        "安装包签名与当前应用不一致"
     }
 }
 
@@ -266,8 +294,9 @@ fun DriverAutoUpdatePrompt() {
                 onClick = {
                     val ready = downloadedApk
                     if (ready != null && ready.exists()) {
-                        val launched = launchDriverApkInstall(context, ready)
-                        needPermissionHint = !launched
+                        runCatching { launchDriverApkInstall(context, ready) }
+                            .onSuccess { needPermissionHint = !it }
+                            .onFailure { statusError = "无法打开系统安装器，请检查系统安装权限" }
                         return@PrimaryButton
                     }
                     statusError = null
@@ -280,10 +309,12 @@ fun DriverAutoUpdatePrompt() {
                         }.onSuccess { apk ->
                             downloading = false
                             downloadedApk = apk
-                            val launched = launchDriverApkInstall(context, apk)
-                            needPermissionHint = !launched
+                            runCatching { launchDriverApkInstall(context, apk) }
+                                .onSuccess { needPermissionHint = !it }
+                                .onFailure { statusError = "无法打开系统安装器，请检查系统安装权限" }
                         }.onFailure { err ->
                             downloading = false
+                            if (err is CancellationException) throw err
                             statusError = err.message ?: "下载失败，请检查网络后重试"
                         }
                     }

@@ -345,7 +345,9 @@ fun PassengerApp(
     selected = it
     page = "home"
   }
-  PassengerAutoUpdatePrompt()
+  if (!busy && !settings && selected.isEmpty() &&
+    state.rows("orders").none { it.text("stage") in setOf("PICKUP", "ARRIVED", "TRIP") }
+  ) PassengerAutoUpdatePrompt()
   if (settings) SettingsDialog(store, configured) { settings = false }
 }
 

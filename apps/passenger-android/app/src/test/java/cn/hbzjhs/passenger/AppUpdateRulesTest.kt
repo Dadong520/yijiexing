@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.json.JSONObject
 
 class AppUpdateRulesTest {
   @Test
@@ -41,5 +42,22 @@ class AppUpdateRulesTest {
 
     val badSha = """{"passenger":{"versionCode":30,"downloadPath":"/download-passenger.apk","sha256":"not-hex"}}"""
     assertNull(AppUpdateRules.parse(badSha, "passenger", 28, "https://user-test---driver-demo-phfgquzmua-uw.a.run.app"))
+  }
+
+  @Test
+  fun rejectsMissingIntegrityFieldsAndWrongRoleEndpoint() {
+    val fields = JSONObject()
+      .put("versionCode", 300)
+      .put("versionName", "test")
+      .put("downloadPath", "/download-passenger.apk")
+      .put("bytes", 200)
+    fun parse() = AppUpdateRules.parse(JSONObject().put("passenger", fields).toString(), "passenger", 1, "https://demo.example")
+    assertNull(parse())
+    fields.put("sha256", "b".repeat(64)).put("bytes", 0)
+    assertNull(parse())
+    fields.put("bytes", 200).put("downloadPath", "/health")
+    assertNull(parse())
+    fields.put("downloadPath", "/download-passenger.apk").put("bytes", 128L * 1024 * 1024 + 1)
+    assertNull(parse())
   }
 }
