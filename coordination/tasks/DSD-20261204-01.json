@@ -1,0 +1,45 @@
+{
+  "id": "DSD-20261204-01",
+  "owner": "coordinator",
+  "reviewer": "backend",
+  "deploy_owner": "coordinator",
+  "goal": "司机订阅升级补剩余期差价、降级预订和到期结算；全局日夜显示模式",
+  "baseSha": "579dfd9e721210ea093c122bfad952cd86b7abef",
+  "sourceRoot": "/Users/dongge/.codex/tmp/yijiexing-driver-membership-20261204",
+  "branch": "codex/driver-membership-display-20261204",
+  "allow_paths": [
+    "apps/cloud-service/**",
+    "candidates/driver-0.3.6-r2/android/**",
+    "README.md",
+    "coordination/**"
+  ],
+  "checks": [
+    "升级剩余差价和原到期时间",
+    "降级无退款、到期前7天提醒、成功接续、未付注销",
+    "旧版兼容与地域隔离，已有订单可完结",
+    "日间/夜间/自动模式持久化、时间变化、全局及地图联动",
+    "隔离验证及体验发布回读"
+  ],
+  "status": "COMPLETE",
+  "acceptance": "PASS",
+  "tests": [
+    "348项后端，非作者8项聚焦通过",
+    "司机150项及原签名体验包构建通过",
+    "工作树精确SHA GitHub门禁通过",
+    "体验库副本完整性及目录/消息读回通过",
+    "隔离模拟器升级及降级付款、到期前首页提醒及消息支付入口、钱包/地图日夜切换、重启保存和自动跟随时区全部通过",
+    "公网更新清单与双 APK 整包校验，旧司机32实际收到新版本33提示"
+  ],
+  "evidence": [
+    {
+      "path": "coordination/evidence/DSD-20261204-01/release/RELEASE-RECEIPT.json",
+      "sha256": "7e36797b77ab72b59a2db0da0cc963ac0c24d942207728ca39a1397c632bdd17"
+    }
+  ],
+  "nextAction": "等待体验版反馈。",
+  "updatedAt": "2026-12-04T18:24:59.682644+08:00",
+  "candidateSha": "b1104ce5550b574e87da5f618f855964b0ec059f",
+  "productPr": 70,
+  "mergeSha": "c13bd5b8720213b5ad8d6b92744a3dafe948de6e",
+  "publicationComplete": true
+}

@@ -1,0 +1,147 @@
+{
+  "task": "DSD-20261204-01",
+  "status": "COMPLETE",
+  "acceptance": "PASS",
+  "checkedAt": "2026-12-04T18:24:59.682644+08:00",
+  "candidateSourceSha": "b1104ce5550b574e87da5f618f855964b0ec059f",
+  "productMergeSha": "c13bd5b8720213b5ad8d6b92744a3dafe948de6e",
+  "productPr": 70,
+  "projectGateUrl": "https://github.com/Dadong520/yijiexing/actions/runs/47314626852",
+  "cloud": {
+    "driver-demo": {
+      "revision": "driver-demo-dsd-b1104ce55",
+      "trafficPercent": 100,
+      "configurationUnchanged": true,
+      "iamUnchanged": true
+    },
+    "driver-admin": {
+      "revision": "driver-admin-ui2-a92a2cc",
+      "trafficPercent": 100,
+      "configurationUnchanged": true,
+      "iamUnchanged": true
+    }
+  },
+  "snapshotBefore": {
+    "sourceGeneration": "1796378644521429",
+    "counts": {
+      "accounts": 3,
+      "passengers": 3,
+      "passenger_orders": 63,
+      "subscriptions": 2,
+      "member_orders": 2
+    },
+    "candidateCatalogAndNotifications": "PASS",
+    "quickCheck": "ok",
+    "lostRows": 0,
+    "result": "PASS"
+  },
+  "snapshotAfter": {
+    "generation": "1796378644521429",
+    "counts": {
+      "accounts": 3,
+      "passengers": 3,
+      "passenger_orders": 63,
+      "subscriptions": 2,
+      "member_orders": 2
+    },
+    "lostRows": {
+      "accounts": 0,
+      "passengers": 0,
+      "passenger_orders": 0,
+      "subscriptions": 0,
+      "member_orders": 0
+    },
+    "quickCheck": "ok",
+    "result": "PASS"
+  },
+  "apiBuild": {
+    "revision": "driver-demo-dsd-b1104ce55",
+    "build": "44042c9e-104d-44bd-b184-4ead8c7ba66c",
+    "image": "us-west1-docker.pkg.dev/yijiexing-driver-demo-1023/demo/driver-cloud@sha256:ea7348bc951639efc597367b4ffcd990746926483cd4d7f1395ab7137798eec3",
+    "checks": {
+      "/health": 200,
+      "/download-manifest.json": 200,
+      "/api/local/admin/v2/state": 404
+    }
+  },
+  "distribution": {
+    "oldDriverGeneration": "1796375888646680",
+    "driverGeneration": "1796379807693472",
+    "passengerGeneration": "1796374782462699",
+    "oldManifestGeneration": "1796375905470714",
+    "manifestGeneration": "1796379819202342",
+    "archives": {
+      "driver": "1796379783721173",
+      "manifest": "1796379791606911"
+    }
+  },
+  "releasedManifest": {
+    "passenger": {
+      "versionCode": 30,
+      "versionName": "1.1.28-experience",
+      "downloadPath": "/download-passenger.apk",
+      "sha256": "9aedd862b50158980bb51c689b92d1796f2797d631341d506921bfe95f06faea",
+      "bytes": 42685585,
+      "notes": "优化目的地搜索，支持边输入边直接点选，键盘上方展示匹配地址",
+      "forceUpdate": false
+    },
+    "driver": {
+      "versionCode": 33,
+      "versionName": "0.3.30-cloud",
+      "downloadPath": "/download.apk",
+      "sha256": "912007465cb1f8da90e056e161cc0821f287b04d1b2f2c4f56652b0a58b914c7",
+      "bytes": 115537190,
+      "notes": "支持订阅升级补差、预约降级和到期提醒；日夜模式覆盖全应用、地图和导航。",
+      "forceUpdate": false
+    }
+  },
+  "httpsReadback": {
+    "manifest": {
+      "http": 200,
+      "cacheControl": "no-store",
+      "url": "https://yijiexing-demo.hbzjhs.xyz/download-manifest.json"
+    },
+    "healthHttp": 200,
+    "adminHttp": 200,
+    "downloads": {
+      "passenger": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download-passenger.apk",
+        "http": 200,
+        "bytes": 42685585,
+        "sha256": "9aedd862b50158980bb51c689b92d1796f2797d631341d506921bfe95f06faea",
+        "versionCode": 30,
+        "fullDownload": true
+      },
+      "driver": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download.apk",
+        "http": 200,
+        "bytes": 115537190,
+        "sha256": "912007465cb1f8da90e056e161cc0821f287b04d1b2f2c4f56652b0a58b914c7",
+        "versionCode": 33,
+        "fullDownload": true
+      }
+    }
+  },
+  "publicProofBuildId": "ce808d12-d7a5-4e99-a5d9-3f4312178ce7",
+  "driverIdentity": {
+    "package": "cn.hbzjhs.dc.driver.cloud",
+    "originalCertificatePreserved": true,
+    "productionOrigin": "https://yijiexing-demo.hbzjhs.xyz"
+  },
+  "tests": {
+    "backend": 348,
+    "backendNonAuthor": 8,
+    "driver": 150,
+    "appRuntimeCrashes": 0,
+    "native": "升级补差、到期保留、降级预约及模拟支付、首页与消息入口提醒；模式持久化、自动时区切换、钱包和底图联动均通过。",
+    "onlineUpdate": "实际以前一版32收到司机33更新弹窗",
+    "navigationRoadTest": "NOT_RUN"
+  },
+  "rules": {
+    "upgrade": "新年费减原年费，按剩余计费天数占原年度周期比例向上取整到分。付款后立即升档，保留原到期时间。",
+    "downgrade": "原权益保留至到期且原费用不退。提前7天提醒支付，截止前支付后到期接续，未付款到期注销。",
+    "display": "默认自动，按设备本地时间06:00–18:00为日间，手动日间或夜间可切换并保留。"
+  },
+  "paymentMode": "SIMULATED",
+  "reminderDelivery": "IN_APP"
+}

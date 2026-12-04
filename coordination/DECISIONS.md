@@ -51,3 +51,5 @@
 
 ## OPS-02 Android 体验更新清单（2026-12-04）
 每次发布 Android 体验包都同步更新同桶 `distribution/manifest.json`。按实际签名 APK 生成散列与字节数，条件保护更新，两个固定 APK 核对后再启用完整清单。发布后从体验域名读取清单和双包，核对散列。执行步骤见 `apps/cloud-service/ANDROID_UPDATE_RELEASE.md`。
+
+DSD-20261204-01：司机订阅变更和全局日夜模式，见任务及发布回执。
