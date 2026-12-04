@@ -1,0 +1,73 @@
+{
+  "status": "PASS",
+  "timestamp": "2026-12-04T17:20:00.867031+08:00",
+  "sourceSha": "cae3c9dab860a769ff2891fb26c400fc88f9dfb7",
+  "mergeSha": "72f19a8a295558e69f65a81d1640f528d8019edd",
+  "productPr": 68,
+  "manifest": {
+    "passenger": {
+      "versionCode": 30,
+      "versionName": "1.1.28-experience",
+      "downloadPath": "/download-passenger.apk",
+      "sha256": "9aedd862b50158980bb51c689b92d1796f2797d631341d506921bfe95f06faea",
+      "bytes": 42685585,
+      "notes": "优化目的地搜索，支持边输入边直接点选，键盘上方展示匹配地址",
+      "forceUpdate": false
+    },
+    "driver": {
+      "versionCode": 32,
+      "versionName": "0.3.29-cloud",
+      "downloadPath": "/download.apk",
+      "sha256": "ffa424440b85eba331561916478ab515127a43984615f019c6d54c5f60e146e2",
+      "bytes": 115512690,
+      "notes": "获派后自动全屏接驾，保留电话入口和底部行程操作，订单状态提示移到上方",
+      "forceUpdate": false
+    }
+  },
+  "publicReadback": {
+    "manifest": {
+      "http": 200,
+      "cacheControl": "no-store",
+      "url": "https://yijiexing-demo.hbzjhs.xyz/download-manifest.json"
+    },
+    "healthHttp": 200,
+    "adminHttp": 200,
+    "downloads": {
+      "passenger": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download-passenger.apk",
+        "http": 200,
+        "bytes": 42685585,
+        "sha256": "9aedd862b50158980bb51c689b92d1796f2797d631341d506921bfe95f06faea",
+        "versionCode": 30,
+        "fullDownload": true
+      },
+      "driver": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download.apk",
+        "http": 200,
+        "bytes": 115512690,
+        "sha256": "ffa424440b85eba331561916478ab515127a43984615f019c6d54c5f60e146e2",
+        "versionCode": 32,
+        "fullDownload": true
+      }
+    }
+  },
+  "objectGenerations": {
+    "oldDriverGeneration": "1796370871708972",
+    "driverGeneration": "1796375888646680",
+    "passengerGeneration": "1796374782462699",
+    "oldManifestGeneration": "1796374796297126",
+    "manifestGeneration": "1796375905470714",
+    "archives": {
+      "driver": "1796375860643274",
+      "manifest": "1796375870297687"
+    }
+  },
+  "publicReadbackBuild": "2511f28e-b5fd-4098-aeed-41d4267be4a5",
+  "releaseScope": "Only driver APK and distribution manifest in the independent experience environment. Existing passenger APK retained.",
+  "verification": {
+    "driverExperienceJUnit": 144,
+    "isolatedQA": "Server competition holds on the hall before award; awarded instant order opens full-screen pickup under first-launch navigation consent. Success notice above the map. Contact label folds into icon, confirmation opens, arrival and verification buttons are accessible.",
+    "unverified": "Live road guidance and physical calls. Public app version 31 showed version 32 update prompt; full public APK verified by complete HTTPS download.",
+    "review": "Non-author frontend review PASS on exact candidate"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "id": "UXD-20261204-01",
+  "owner": "coordinator",
+  "reviewer": "frontend",
+  "deploy_owner": "coordinator",
+  "goal": "司机即时单获派全屏接驾、全屏联系及通知避让主操作，发布体验司机在线更新",
+  "baseSha": "19ae8f72df584c6c3f6cbd10e020bfb0c16d71aa",
+  "sourceRoot": "/Users/dongge/.codex/tmp/yijiexing-ui2-20261204",
+  "branch": "codex/driver-cockpit-actions-20261204",
+  "allow_paths": [
+    "candidates/driver-0.3.6-r2/android/**",
+    "README.md",
+    "coordination/**"
+  ],
+  "checks": [
+    "服务端竞抢获派前不跳转",
+    "接驾全屏且底部操作始终可达",
+    "联系入口前五秒带文字后保留图标",
+    "提示不遮挡底部操作",
+    "原签名司机32与清单双包HTTPS回读"
+  ],
+  "status": "COMPLETE",
+  "acceptance": "PASS",
+  "candidateSha": "cae3c9dab860a769ff2891fb26c400fc88f9dfb7",
+  "productPr": 68,
+  "tests": [
+    "司机体验包构建及 144 项 JVM 单元测试",
+    "精确 SHA GitHub 项目门禁与前端非作者复核",
+    "隔离获派全屏、底部操作、顶部提示、电话及到达尾号界面",
+    "公开双 APK 整包回读，司机 31 收到 32 在线更新弹窗"
+  ],
+  "evidence": [
+    {
+      "path": "coordination/evidence/UXD-20261204-01/RELEASE-RECEIPT.json",
+      "sha256": "62c0d15a56efe81da49aa28ac5885c363ed47733fc022f37acea42fcfee1360d"
+    }
+  ],
+  "nextAction": "等待司机体验验收反馈。",
+  "updatedAt": "2026-12-04T17:20:00.867031+08:00",
+  "mergeSha": "72f19a8a295558e69f65a81d1640f528d8019edd",
+  "publicationComplete": true
+}

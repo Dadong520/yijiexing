@@ -1,6 +1,7 @@
-# coordinator：乘客30和演示证件更新已上线
+# 宜捷行：司机全屏接驾体验版已发布
 
-唯一协调会话 01a17cc7-e0a2-7791-bf1d-4611c09bab22，协议2026-10-26-v3，context UNKNOWN。
-UXP-20261204-01，PR66，source 94a9a4120fc844e7649a84330692eb99a38dbcf5；merge 87f75c1fc827fb08c2f8ae3c234b36663e3c3dac。
-正式体验乘客29检测到30并开始下载，公开完整文件及散列通过。司机31 APK 保持。体验3名司机9项证件延长3个月，单人演示试用刷新且计数保留。线上快照回读和3/3上线校验 PASS。
-回执 coordination/evidence/UXP-20261204-01/release/RELEASE-RECEIPT.json。等待用户体验反馈。
+2026-12-04，UXD-20261204-01。司机 `0.3.29-cloud`（32）已发布，可从31在线升级。乘客 `1.1.28-experience`（30）。即时单确认获派后全屏接驾，保留底部操作及电话入口，常规订单提示移到行程上方。真实道路导航未复测。
+
+产品 PR68，公开更新清单与双 APK 整包回读、旧司机包在线弹窗验证通过。证据 coordination/evidence/UXD-20261204-01/RELEASE-RECEIPT.json。
+
+根会话 01a17cc7-e0a2-7791-bf1d-4611c09bab22 独占协调/发布，协议2026-10-26-v3，context UNKNOWN。
