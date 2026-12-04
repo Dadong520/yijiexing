@@ -4,17 +4,17 @@
 
 ## 当前体验版（2026-12-04）
 
-[PR #63](https://github.com/Dadong520/yijiexing/pull/63) 已合并到 `main`。运营后台、乘客端和司机端已上线 UI v2.0，司机听单页支持日夜切换，两个 Android 应用均支持应用内更新。[PR #66](https://github.com/Dadong520/yijiexing/pull/66) 优化了乘客目的地搜索，键盘开启时即可点选候选地址。
+[PR #63](https://github.com/Dadong520/yijiexing/pull/63) 已合并到 `main`。运营后台、乘客端和司机端已上线 UI v2.0，司机听单页支持日夜切换，两个 Android 应用均支持应用内更新。[PR #66](https://github.com/Dadong520/yijiexing/pull/66) 优化了乘客目的地搜索，键盘开启时即可点选候选地址。[PR #68](https://github.com/Dadong520/yijiexing/pull/68) 优化了司机获派后全屏接驾、联系乘客和订单提示。
 
 | 项目 | 当前版本 | 入口 |
 |---|---|---|
 | 乘客 Android | `1.1.28-experience`（30） | [下载乘客端 APK](https://yijiexing-demo.hbzjhs.xyz/download-passenger.apk) |
-| 司机 Android | `0.3.28-cloud`（31） | [下载司机端 APK](https://yijiexing-demo.hbzjhs.xyz/download.apk) |
+| 司机 Android | `0.3.29-cloud`（32） | [下载司机端 APK](https://yijiexing-demo.hbzjhs.xyz/download.apk) |
 | 运营管理后台 | UI v2.0，沿用原账号 | [打开后台](https://demo-admin.hbzjhs.xyz/) |
 | 体验 API | 健康检查与应用更新清单 | [服务状态](https://yijiexing-demo.hbzjhs.xyz/health) · [更新清单](https://yijiexing-demo.hbzjhs.xyz/download-manifest.json) |
 | 微信小程序 | 仓库提供源码 | [小程序目录](candidates/passenger-miniprogram-0.1.0/miniprogram) |
 
-乘客 `1.1.27-experience` 可在应用内升级。更早的版本可以下载对应 APK 覆盖安装。本批保留原包名和签名，已通过公开整包下载核对更新清单中的文件大小与 SHA-256。[发布回执](coordination/evidence/UXP-20261204-01/release/RELEASE-RECEIPT.json)
+乘客 `1.1.27-experience` 和司机 `0.3.28-cloud` 均可在应用内升级。更早的版本可以下载对应 APK 覆盖安装。本批保留原包名和签名，已通过公开整包下载核对更新清单中的文件大小与 SHA-256。[发布回执](coordination/evidence/UXD-20261204-01/RELEASE-RECEIPT.json)
 
 ## 长期项目从这里接手
 
