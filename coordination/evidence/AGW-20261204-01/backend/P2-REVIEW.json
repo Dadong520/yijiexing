@@ -1,0 +1,72 @@
+{
+  "task": "AGW-20261204-01",
+  "reviewer": "backend",
+  "sessionId": "01a182c6-c058-76e1-9584-38abfe813799",
+  "coordinatorSessionId": "01a241bd-8f33-7232-8d8a-65068321cdf5",
+  "reviewedAt": "2026-12-04T16:17:17.249089+00:00",
+  "result": "FAIL",
+  "baseSha": "044220c30b6022a24759e382c979e5246f4a47a6",
+  "candidateSha": "a073cdfb9aa888d1f46af2207d2e788c4f17dda1",
+  "upstreamP2Sha": "02bbda9ecceda4301d1d2dcaf2dfefe5599d7123",
+  "sourceRoot": "/Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205",
+  "scope": "Only 8-file 044220c..a073cdf delta",
+  "findings": [
+    {
+      "id": "AGW-P2-B1",
+      "priority": "P2",
+      "file": "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AppUpdater.kt",
+      "line": 248,
+      "endLine": 256,
+      "title": "Manual update event is consumed by initialization when prompt is temporarily unmounted",
+      "evidence": "lastManual initializes to PassengerUpdateRequests.serial; manual effect only checks when manual != lastManual. MainActivity.kt371-373 conditionally unmounts prompt while busy/settings/city/detail. ProfileScreens.kt216-223 can increment serial without checking busy. A request raised while prompt is absent becomes lastManual on remount, so manual handling/status is skipped. Automatic startup fetch does not substitute for manual error/status handling.",
+      "fix": "Keep an unconsumed/handled serial outside the conditional composition, or host the request consumer persistently and gate only prompting/install. Do not initialize handled serial to the newest requested serial."
+    },
+    {
+      "id": "AGW-P2-B2",
+      "priority": "P2",
+      "file": "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AppUpdater.kt",
+      "line": 251,
+      "endLine": 270,
+      "title": "Withdrawn/no-new-version manifest does not clear an old release and can lose to startup request",
+      "evidence": "Success(null) changes only the status text, retaining release/downloadedApk. Startup LaunchedEffect(Unit) and manual LaunchedEffect(manual) can overlap with no shared request epoch. Reachable ordering: startup request returns old release while manual request is in flight, then manual returns withdrawn {} or no-new-version; UI status says latest but old release remains promptable/installable. An older startup response can also overwrite a newer manual result.",
+      "fix": "Apply all fetch results through a latest-request gate. Successful null must clear release, cached APK reference, permission/error/prompt state and invalidate in-flight old-release download results."
+    },
+    {
+      "id": "AGW-P2-B3",
+      "priority": "P2",
+      "file": "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AppUpdater.kt",
+      "line": 261,
+      "endLine": 266,
+      "title": "Same-version replacement retains an APK from the previous manifest identity",
+      "evidence": "Manual success clears downloadedApk only when versionCode changes. Downloaded package A (e.g. downloaded before granting unknown-source permission), dismissed prompt, and new manifest B with same versionCode but changed SHA256/bytes leaves A referenced. The new B prompt then uses ready file A via onConfirm297-301 without current-manifest hash/length revalidation. In-flight A download completion310-312 is likewise not bound to a release identity.",
+      "fix": "Compare full artifact identity (versionCode, SHA256, bytes, role/path); on identity change invalidate ready file and old download results. Install only a file verified against the current release identity."
+    }
+  ],
+  "checks": {
+    "diffCheck": true,
+    "headMatches": true,
+    "worktreeClean": false,
+    "changedFiles": [
+      "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AppUpdater.kt",
+      "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/Feedback3Screens.kt",
+      "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/Negotiation.kt",
+      "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/OrderDetail.kt",
+      "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/ProfileScreens.kt",
+      "candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/BusinessFinance.kt",
+      "candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/CoreScreens.kt",
+      "candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/UiKit.kt"
+    ],
+    "pinFixRetained": true,
+    "bidSessionFixRetained": true
+  },
+  "otherFlows": "No additional blocker found in remaining delta: coupon selection/fare rows preserve cents and payloads; pairing clipboard read is explicit user click, local non-saveable input, existing parse/claim and no-auto-pay contract preserved; wallet preset amounts retain original balance/password/bank/server checks; order tab counts reuse same predicates; login still requires agreement and existing loginExperience. Passenger phone/contact/payment paths not relaxed in this delta.",
+  "nativeEvidenceBoundary": "Coordinator reported native04..09 focus/input/deletion/wrong-tail rejection/correct-tail TRIP on prior candidate. Reviewer confirmed PIN source region unchanged, but did not execute or independently inspect those screenshots/logs here.",
+  "notRun": [
+    "Android build or JUnit rerun",
+    "emulator/native update race reproduction",
+    "real device",
+    "cloud/deployment"
+  ],
+  "nextAction": "Coordinator fix 3 updater state/lifecycle issues and provide exact new SHA. Prior 044220c source PASS remains historical only and does not accept this newer candidate.",
+  "worktreeChangeNotice": "At initial inspection HEAD was a073cdf and clean. During report creation the coordinator changed the worktree; final read-only snapshot showed clean HEAD 3a0ce8240f140253d2b45e460a9aff5b419e12e4. This report accepts/rejects only frozen a073cdf, not the newer commit."
+}

@@ -1,0 +1,52 @@
+{
+  "task": "AGW-20261204-01",
+  "reviewer": "backend",
+  "reviewerSessionId": "01a182c6-c058-76e1-9584-38abfe813799",
+  "coordinatorSessionId": "01a241bd-8f33-7232-8d8a-65068321cdf5",
+  "reviewedAt": "2026-12-04T16:19:09.579348+00:00",
+  "result": "PASS",
+  "scope": "Final non-author static delta re-review; no native/build execution",
+  "baseSha": "a073cdfb9aa888d1f46af2207d2e788c4f17dda1",
+  "candidateSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4",
+  "sourceRoot": "/Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205",
+  "changedFiles": [
+    "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AppUpdater.kt",
+    "apps/passenger-android/app/src/test/java/cn/hbzjhs/passenger/AppUpdateRulesTest.kt"
+  ],
+  "closedFindings": [
+    {
+      "id": "AGW-P2-B1",
+      "status": "CLOSED",
+      "evidence": "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AppUpdater.kt:112-120,253-285",
+      "reason": "Handled serial persists outside temporary composition; a single LaunchedEffect consumes request serial and only acknowledges after result handling. Cancellation propagates without acknowledging, so remount retries pending request."
+    },
+    {
+      "id": "AGW-P2-B2",
+      "status": "CLOSED",
+      "evidence": "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AppUpdater.kt:95-102,253-285",
+      "reason": "Startup and manual fetch share one keyed effect. Success writes release including null; failure/withdrawn manifest clears old release and ready/error/permission state. checkedRelease validates a complete entry before newer-version comparison, so {} and malformed data fail instead of reporting latest."
+    },
+    {
+      "id": "AGW-P2-B3",
+      "status": "CLOSED",
+      "evidence": "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AppUpdater.kt:259-266,301-304,318-321",
+      "reason": "Complete AppUpdateRelease data-class equality invalidates downloaded reference on SHA/length/URL/other identity change. Confirm disabled while checking; ready/install path and download success compare against current target; stale old download cannot install or become ready."
+    }
+  ],
+  "checks": {
+    "diffCheck": "PASS",
+    "headMatches": true,
+    "worktreeStatus": "",
+    "singleFetchEffectConfirmed": true,
+    "onlyUpdaterAndRulesTestChanged": true,
+    "driverCoreAndEarlierPinBidFixUnchanged": true,
+    "newRuleTestReviewed": "checkedManifestDistinguishesCurrentVersionFromUnavailableAndReplacedArtifact covers valid current/null, same-code changed SHA/bytes inequality, withdrawn/invalid rejection; execution NOT_RUN by reviewer."
+  },
+  "remainingBlockingFindings": [],
+  "limits": [
+    "This is source/control-flow review, not a runtime reproduction of cancellation/remount or network response ordering.",
+    "Coordinator owns passenger rebuild/JUnit, manual latest/failure native checks and old30-to31 update acceptance; no such execution claimed by reviewer.",
+    "P2-REVIEW.json and P2-REVIEW.md remain unchanged historical FAIL for a073cdf. Earlier PIN native04..09 was coordinator-reported and driver CoreScreens is unchanged in this delta."
+  ],
+  "nextAction": "Coordinator finish latest exact-SHA test/native acceptance, then decide merge/publication and public readback."
+}

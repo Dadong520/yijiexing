@@ -1,0 +1,15 @@
+{
+  "servicesUnchanged": true,
+  "services": {
+    "driver-demo": {
+      "revision": "driver-demo-dsd-b1104ce55",
+      "specSha256": "93d7cfe7f97a006acddc298910fa3db0a1ee6779870731e05a196d93b58bc15a",
+      "iamSha256": "283b16eb4e4f82142ed1981a5a7abbf4f3368b765d75e85216706d7d5f4f8426"
+    },
+    "driver-admin": {
+      "revision": "driver-admin-ui2-a92a2cc",
+      "specSha256": "035a63cda236d3d97779ff3fb268366ce624aaf8a4db096ecaf2626ec7c50a6b",
+      "iamSha256": "b027303221f99da4a53abc6f08be531edcd3e580438df9f626a6d443c26612bf"
+    }
+  }
+}

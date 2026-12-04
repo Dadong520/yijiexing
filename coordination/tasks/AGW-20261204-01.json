@@ -1,0 +1,132 @@
+{
+  "id": "AGW-20261204-01",
+  "owner": "antigravity",
+  "reviewer": "backend",
+  "deploy_owner": "coordinator",
+  "goal": "跟进用户直接安排反重力优化的GitHub交付；固定候选SHA，非作者验收通过后发布当前独立体验环境。",
+  "baseSha": "5694746cbda2d80934bd3d5564a90363862a2e0e",
+  "sourceRoot": "/Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205",
+  "branch": "codex/ux-polish-acceptance-20261205",
+  "allow_paths": [
+    "apps/passenger-android/**",
+    "candidates/driver-0.3.6-r2/android/**",
+    "coordination/**",
+    "README.md"
+  ],
+  "checks": [
+    "识别本次新增交付并确认作者完成；不将历史分支当新版本",
+    "按diff确定产品归属与验收范围，保留已发布更新修复和业务兼容",
+    "非作者验收最终准确SHA，适用测试PASS",
+    "只发布yijiexing-driver-demo-1023/us-west1，APK及更新清单和受影响服务回读"
+  ],
+  "status": "COMPLETE",
+  "acceptance": "PASS",
+  "tests": [
+    {
+      "command": "Passenger testExperienceUnitTest (95) and assembleExperience; /tmp/agw-passenger-final-build.log",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4"
+    },
+    {
+      "command": "Driver testExperienceUnitTest (164) and assembleExperience; byte-identical driver source from a073cdf, /tmp/agw-driver-p2-build.log",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4"
+    },
+    {
+      "command": "Backend non-author P2 final source review (3a0ce824); earlier PIN/bid review retained",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4"
+    },
+    {
+      "command": "Isolated native signed APK and local TLS acceptance; NATIVE-ACCEPTANCE.json",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4"
+    },
+    {
+      "command": "GitHub project-gate run47374717145 exact headSHA PASS",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4"
+    },
+    {
+      "command": "Public HTTPS manifest and full passenger/driver APK SHA256 readback; Cloud Build8da3451c SUCCESS, health/admin200, config and IAM unchanged",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "coordination/evidence/AGW-20261204-01/passenger-tests.json",
+      "sha256": "f0346c2bf3b833bdcdc9f710a5487463907151541d200f02657bca5a3a7ff31e"
+    },
+    {
+      "path": "coordination/evidence/AGW-20261204-01/driver-tests.json",
+      "sha256": "5530906e72320488af2bc367ab39c895a98bb3f4f20109d20571b1602ed636c8"
+    },
+    {
+      "path": "coordination/evidence/AGW-20261204-01/backend/P2-FINAL-REVIEW.json",
+      "sha256": "61010a8b10b6c79e2550e886d7f3ff3ad28cfe1c74eba6d3c75d9d6c506ab1bc"
+    },
+    {
+      "path": "coordination/evidence/AGW-20261204-01/NATIVE-ACCEPTANCE.json",
+      "sha256": "cc7d41b6f51c12b7e79a9061c5ac8d7c27c3667f5ed125463a8a0b8d67cb9413"
+    },
+    {
+      "path": "coordination/evidence/AGW-20261204-01/CI.json",
+      "sha256": "688e2559f3568e634f17f20c0bed9d96b90e11182d9e266ea07c936308dc7984"
+    },
+    {
+      "path": "coordination/evidence/AGW-20261204-01/MANIFEST.json",
+      "sha256": "4591aca0fb9f4dafbe664b799182707e543d427728bf8c80082fb907c907c076"
+    },
+    {
+      "path": "coordination/evidence/AGW-20261204-01/RELEASE-RECEIPT.json",
+      "sha256": "957a6e725bf0d4406062bb9f353633648b5b6624b2146418deb5bbf9d2c31052"
+    },
+    {
+      "path": "coordination/evidence/AGW-20261204-01/public-readback.json",
+      "sha256": "1d578bf6748fba1dba04c860829c169ac798921d066e60d77c6bb3b00573e3fa"
+    },
+    {
+      "path": "coordination/evidence/AGW-20261204-01/cloud-after.json",
+      "sha256": "730f43aa5a91a64ed297ceacc8575717869481d356f408f7cf25106b21dd20fd"
+    },
+    {
+      "path": "coordination/evidence/AGW-20261204-01/resources.json",
+      "sha256": "448ee51fba4d4b3ad11745dc5a3de308a320172d3f85df0d7d6f804ca0594205"
+    }
+  ],
+  "nextAction": "发布及公网完整回读完成，等待用户体验反馈。",
+  "releaseReady": true,
+  "publicationComplete": true,
+  "updatedAt": "2026-12-05T00:37:08.190539+08:00",
+  "authorization": "用户本轮明确反重力仍在工作并将推GitHub；仅跟进该次交付，不启动重复实现。用户明确确认仍发当前独立体验环境。",
+  "knownLimitations": [
+    "real phone/OEM",
+    "real road navigation",
+    "real payment/bank/tax systems",
+    "pending manual event during app process death"
+  ],
+  "candidateSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4",
+  "productPr": 74,
+  "fileOwnership": {
+    "antigravity": "上游PR74的11个客户端文件；本地不得覆盖其在途改动",
+    "coordinator": "独立工作树中的集成、版本号、发布、coordination及README",
+    "backend": "中央handoffs/backend.md与coordination/evidence/AGW-20261204-01/backend/**；只读产品代码"
+  },
+  "fixes": [
+    "coordinator: AGW-B1 保留innerTextField并透明叠放真实编辑器",
+    "coordinator: AGW-R3 文案准确说明手动确认",
+    "coordinator: AGW-R2 捕获凭据、请求前后检查会话一致，金额变更立即清空旧预估"
+  ],
+  "sourceReview": "PASS: backend final 044220c, B1/R2/R3 closed; native prerequisites pending",
+  "upstreamCandidateSha": "02bbda9ecceda4301d1d2dcaf2dfefe5599d7123",
+  "acceptedSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4",
+  "mergeSha": "a94dde634d489ac1b1b0f24a273327e62b65c771",
+  "readbackBuildId": "8da3451c-5972-4815-b66f-0f938128081a"
+}

@@ -1,0 +1,93 @@
+{
+  "task": "AGW-20261204-01",
+  "result": "PASS",
+  "reviewer": "backend",
+  "sessionId": "01a182c6-c058-76e1-9584-38abfe813799",
+  "coordinatorSessionId": "01a241bd-8f33-7232-8d8a-65068321cdf5",
+  "reviewedAt": "2026-12-04T16:10:39.148346+00:00",
+  "sourceRoot": "/Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205",
+  "baseSha": "5694746cbda2d80934bd3d5564a90363862a2e0e",
+  "candidateSha": "044220c30b6022a24759e382c979e5246f4a47a6",
+  "headAtReview": "044220c30b6022a24759e382c979e5246f4a47a6",
+  "productPr": 74,
+  "scope": "11-file dual Android UI/interaction delta; bid/read orchestration, countdown, phone-tail check, passenger booking/back/actions, updater compatibility",
+  "findings": [
+    {
+      "id": "AGW-B1",
+      "priority": "P2",
+      "blocking": false,
+      "file": "candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/CoreScreens.kt",
+      "line": 1460,
+      "endLine": 1493,
+      "title": "Phone-tail BasicTextField decoration omits its inner editor",
+      "evidence": "The new decorationBox renders four custom cells but never invokes the framework-supplied innerTextField. Static extraction of the frozen source confirmed the omission.",
+      "impact": "This violates the BasicTextField decoration contract; the replacement editor cannot be accepted as preserving text editing/IME/accessibility behavior without repair and a focused native check. No claim that an emulator crash or failed input was observed.",
+      "fix": "Name and invoke innerTextField exactly once within the decoration (it may be visually transparent under the custom cells), or retain the previous standard input. Verify focus, typing, deletion, error retry, and server-validated ARRIVED transition.",
+      "primarySource": "https://developer.android.com/reference/kotlin/androidx/compose/foundation/text/BasicTextField.composable",
+      "status": "CLOSED_IN_044220c3",
+      "resolution": "CoreScreens.kt1463-1496 mounts exactly one innerTextField in matchParentSize overlay with transparent editor text; original four-cell presentation remains. Native focus/typing/backspace/wrong-tail/correct-tail verification owned by coordinator and NOT_RUN by this reviewer."
+    }
+  ],
+  "nonBlockingRisks": [
+    {
+      "id": "AGW-R2",
+      "file": "candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/CoreScreens.kt",
+      "line": 1547,
+      "endLine": 1567,
+      "title": "Automatic estimate bypasses the existing session-protected store query",
+      "detail": "Amount uses DriverRules.cents (integer cents, 1..5000 yuan); request is GET, debounced 400 ms, and propagates cancellation. Server still checks driver order access. Direct LocalApi response assignment has no explicit captured-credential/epoch check unlike ConnectedStore.query. Recommend an equivalent session-bound suspending read and response amount/order binding. Account data leakage was not reproduced and is not asserted.",
+      "status": "CLOSED_IN_044220c3",
+      "resolution": "R2: effect keyed by captured credentials; old estimate cleared; credentials passed explicitly; isCurrent checked before/after read and for error note; cancellation propagated. R3: helper copy now requires clicking confirmation."
+    },
+    {
+      "id": "AGW-R3",
+      "file": "candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/CoreScreens.kt",
+      "line": 1445,
+      "title": "PIN helper text promises automatic verification but submission remains manual",
+      "detail": "The four-digit input only updates tail; order.advance occurs on the confirm button with current-stage check. Change helper copy or implement an explicitly authorized, guarded auto-submit; existing manual verification itself remains intact.",
+      "status": "CLOSED_IN_044220c3",
+      "resolution": "Helper copy changed to 输入后点击确认核验上车; no automatic submission claimed."
+    }
+  ],
+  "checks": {
+    "diffCheck": "PASS",
+    "sourceWorktreeStatus": "",
+    "phoneEditorContractStaticCheck": "PASS: frozen source has exactly one innerTextField() call in the custom decoration.",
+    "unchangedTreesAndBlobs": {
+      "apps/cloud-service": true,
+      "candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/DriverAppUpdater.kt": true,
+      "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AppUpdater.kt": true,
+      "candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/CountdownPresentation.kt": true,
+      "candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/ConnectedStore.kt": true
+    },
+    "countdownReview": "PASS_STATIC: NewOrderDialog retains reminderRemainingMs plus competitionCountdown from pre-existing anchors; presentation prioritizes 5-second competition, does not reset deadlines or change GrabActions submit code.",
+    "pinPrivacyAndServerValidation": "PASS_STATIC except editor finding: expected phone tail is not displayed; only user-typed digits appear. order.advance still checks latest ARRIVED state, phoneTail and expectedStage server side.",
+    "passengerPayments": "PASS_STATIC: confirmation retains frozen quoted/payment amount/version checks; simulation outcomes still call existing payload builders.",
+    "passengerBookingAndBack": "PASS_STATIC: reservation presets/custom picker preserve scheduledAt submit path; return page distinguishes home/orders; server guards remain authoritative.",
+    "updaterCompatibility": "PASS_STATIC: both updater blobs unchanged; driver foreground/manual/retry updater support retained, passenger update prompt additionally suppressed during city dialog.",
+    "permissionChanges": "PASS_STATIC: themed presentation; existing Android permission/settings actions retained.",
+    "versionDelta": "PASS: e1cbf8e to 4be11f9 changes only two build.gradle.kts files. Passenger 30 to 31 /1.1.29-experience; driver 34 to 35 /0.3.32-cloud. No applicationId/signing change. Finding AGW-B1 unchanged.",
+    "repairDelta": "PASS: 4be11f9 to 044220c3 changes CoreScreens.kt only, 18 insertions/6 deletions; diff --check PASS; no additional product changes.",
+    "estimateSessionBinding": "PASS_STATIC: captured credentials in effect key and HTTP argument; current-session guards before/after HTTP and before error note; old estimate cleared; CancellationException propagated."
+  },
+  "notRun": [
+    "Android build/JUnit suites",
+    "emulator/native PIN input and booking smoke",
+    "real device/OEM",
+    "cloud queries or deployments"
+  ],
+  "nextAction": "No remaining source-review blocker. Coordinator completes focused native PIN check, build/tests and final merge/release acceptance. This reviewer did not rerun suites or native checks.",
+  "context": "UNKNOWN, no telemetry; visible previous compaction; evaluate fresh backend chat before next large task.",
+  "upstreamCandidateSha": "e1cbf8eac9248973f85fc5f6bb620694b6ade1b2",
+  "reviewHistory": [
+    {
+      "candidateSha": "4be11f9154f8e98f6746509ded76a9eaa26ecd47",
+      "result": "FAIL",
+      "blockingIds": [
+        "AGW-B1"
+      ],
+      "detail": "Original report preserved in REVIEW.md; coordinator authored the repair, backend independently reviewed it."
+    }
+  ],
+  "previousCandidateSha": "4be11f9154f8e98f6746509ded76a9eaa26ecd47"
+}
