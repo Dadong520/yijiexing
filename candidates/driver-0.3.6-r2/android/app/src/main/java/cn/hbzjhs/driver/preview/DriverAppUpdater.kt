@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +27,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import java.io.IOException
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -100,8 +111,18 @@ object DriverUpdateRules {
     fun hexDigest(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 }
 
+internal fun parseDriverUpdateManifest(body: String, installedVersion: Int, origin: String): DriverUpdateRelease? {
+    val entry = JSONObject(body).optJSONObject("driver")
+        ?: error("更新清单暂未开放，请稍后重试")
+    val remoteCode = entry.optInt("versionCode", 0)
+    check(remoteCode > 0) { "更新清单版本无效，请稍后重试" }
+    if (remoteCode <= installedVersion) return null
+    return DriverUpdateRules.parse(body, currentVersionCode = installedVersion, origin = origin)
+        ?: error("更新清单校验未通过，请稍后重试")
+}
+
 private suspend fun fetchLatestDriverRelease(origin: String): DriverUpdateRelease? = withContext(Dispatchers.IO) {
-    runCatching {
+    run {
         val cleanOrigin = origin.trim().trimEnd('/')
         val conn = URL("$cleanOrigin/download-manifest.json").openConnection() as HttpURLConnection
         conn.instanceFollowRedirects = false
@@ -109,7 +130,7 @@ private suspend fun fetchLatestDriverRelease(origin: String): DriverUpdateReleas
         conn.connectTimeout = 6_000
         conn.readTimeout = 8_000
         try {
-            if (conn.responseCode != 200) return@runCatching null
+            if (conn.responseCode != 200) throw IOException("更新服务暂不可用（HTTP ${conn.responseCode}），请稍后重试")
             val body = conn.inputStream.use { input ->
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(4096)
@@ -119,18 +140,12 @@ private suspend fun fetchLatestDriverRelease(origin: String): DriverUpdateReleas
                     output.write(buffer, 0, count)
                 }
                 output.toByteArray()
-            }.takeIf { it.size <= 64 * 1024 }?.toString(Charsets.UTF_8) ?: return@runCatching null
-            DriverUpdateRules.parse(
-                rawJson = body,
-                role = "driver",
-                currentVersionCode = BuildConfig.VERSION_CODE,
-                origin = cleanOrigin,
-                defaultDownloadPath = "/download.apk",
-            )
+            }.takeIf { it.size <= 64 * 1024 }?.toString(Charsets.UTF_8) ?: error("更新清单过大，请稍后重试")
+            parseDriverUpdateManifest(body, BuildConfig.VERSION_CODE, cleanOrigin)
         } finally {
             conn.disconnect()
         }
-    }.getOrNull()
+    }
 }
 
 private suspend fun downloadAndVerifyDriverApk(
@@ -221,28 +236,162 @@ private fun launchDriverApkInstall(context: Context, apkFile: File): Boolean {
     return true
 }
 
-@Composable
-fun DriverAutoUpdatePrompt() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var release by remember { mutableStateOf<DriverUpdateRelease?>(null) }
-    var dismissed by remember { mutableStateOf(false) }
-    var downloading by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var downloadedApk by remember { mutableStateOf<File?>(null) }
-    var statusError by remember { mutableStateOf<String?>(null) }
-    var needPermissionHint by remember { mutableStateOf(false) }
+/** Public-manifest checks are independent of the signed-in business account. */
+internal object DriverUpdateRequests {
+    var serial by mutableIntStateOf(0)
+    var status by mutableStateOf("")
+    fun request() { serial++ }
+}
 
-    LaunchedEffect(Unit) {
-        release = fetchLatestDriverRelease(LocalApi.baseUrl)
+internal object DriverUpdateChecks {
+    const val RETRY_DELAY_MS = 2_000L
+    const val BUSY = "正在听单或执行行程，请停止听单并在休息时检查更新"
+    fun safe(initialized: Boolean, online: Boolean, hasActiveTrip: Boolean) = initialized && !online && !hasActiveTrip
+
+    fun failureMessage(error: Exception, download: Boolean = false): String = when {
+        error is IOException && download -> "安装包下载失败，请确认网络后重试"
+        error is IOException -> "网络检查失败，请确认网络后再次点击检查更新"
+        download -> "安装包校验或保存失败，请重试下载"
+        else -> "更新清单暂不可用，请稍后再次点击检查更新"
     }
 
-    val target = release ?: return
-    if (dismissed && !target.forceUpdate) return
+    /** Exactly one retry, only for transport errors; cancellation and invalid manifests propagate. */
+    suspend fun <T> fetchWithRetry(
+        allowed: () -> Boolean,
+        wait: suspend (Long) -> Unit = { delay(it) },
+        fetch: suspend () -> T,
+    ): T {
+        check(allowed()) { BUSY }
+        try { return fetch() }
+        catch (e: IOException) {
+            wait(RETRY_DELAY_MS)
+            check(allowed()) { BUSY }
+            return fetch()
+        }
+    }
+}
 
+/** Retained across Activity recreation and permission settings. Resume checks never own downloads. */
+internal class DriverUpdateOwner : ViewModel() {
+    var release by mutableStateOf<DriverUpdateRelease?>(null)
+    var checking by mutableStateOf(false)
+    var downloading by mutableStateOf(false)
+    var progress by mutableFloatStateOf(0f)
+    var downloadedApk by mutableStateOf<File?>(null)
+    var statusError by mutableStateOf<String?>(null)
+    var needPermissionHint by mutableStateOf(false)
+    var installRequested by mutableStateOf(false)
+    var foreground = false
+    var safeNow: () -> Boolean = { false }
+    private var dismissedVersions by mutableStateOf(setOf<Int>())
+    var lastManual = DriverUpdateRequests.serial
+    fun allowed() = foreground && safeNow()
+    fun visible() = release?.let { it.forceUpdate || it.versionCode !in dismissedVersions } == true
+    fun dismiss() { release?.let { dismissedVersions = dismissedVersions + it.versionCode } }
+
+    fun check(manual: Boolean) {
+        if (!allowed()) { if (manual) DriverUpdateRequests.status = DriverUpdateChecks.BUSY; return }
+        if (downloading) { if (manual) DriverUpdateRequests.status = "安装包正在下载，请等待下载完成"; return }
+        if (checking) { if (manual) DriverUpdateRequests.status = "正在检查更新，请稍候"; return }
+        if (!manual && (downloadedApk != null || visible())) return
+        checking = true
+        DriverUpdateRequests.status = "正在检查更新…"
+        viewModelScope.launch {
+            try {
+                val found = DriverUpdateChecks.fetchWithRetry(::allowed) { fetchLatestDriverRelease(LocalApi.baseUrl) }
+                if (!allowed()) { DriverUpdateRequests.status = DriverUpdateChecks.BUSY; return@launch }
+                acceptCheckResult(found, manual)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                DriverUpdateRequests.status = if (!allowed()) DriverUpdateChecks.BUSY else DriverUpdateChecks.failureMessage(e)
+            } finally { checking = false }
+        }
+    }
+
+    /** A completed check is the only owner allowed to replace cached update identity. */
+    fun acceptCheckResult(found: DriverUpdateRelease?, manual: Boolean) {
+        if (found == null) {
+            release = null; downloadedApk = null; installRequested = false
+            needPermissionHint = false; statusError = null
+            DriverUpdateRequests.status = "已是最新版本 ${BuildConfig.VERSION_NAME}"
+            return
+        }
+        val old = release
+        if (old == null || old.versionCode != found.versionCode || old.sha256 != found.sha256 ||
+            old.bytes != found.bytes || old.downloadUrl != found.downloadUrl) {
+            downloadedApk = null; installRequested = false
+            needPermissionHint = false; statusError = null
+        }
+        release = found
+        if (manual) dismissedVersions = dismissedVersions - found.versionCode
+        DriverUpdateRequests.status = "发现新版本 ${found.versionName}，可在休息时更新"
+    }
+
+    fun download(context: Context, target: DriverUpdateRelease) {
+        if (downloading || !allowed()) return
+        downloading = true; progress = 0f; statusError = null; needPermissionHint = false
+        viewModelScope.launch {
+            try {
+                downloadedApk = downloadAndVerifyDriverApk(context, target) { progress = it }
+                installRequested = true
+                DriverUpdateRequests.status = "安装包已校验，休息时可继续安装"
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { statusError = DriverUpdateChecks.failureMessage(e, download = true) }
+            finally { downloading = false }
+        }
+    }
+}
+
+@Composable
+internal fun DriverUpdateCheckControl() {
+    Column {
+        Text("当前版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）", fontSize = 12.sp, color = Muted)
+        DriverTextButton(onClick = { DriverUpdateRequests.request() }) { Text("检查更新") }
+        if (DriverUpdateRequests.status.isNotBlank()) Text(DriverUpdateRequests.status, fontSize = 12.sp, color = Muted)
+    }
+}
+
+@Composable
+fun DriverAutoUpdatePrompt(safe: Boolean, safeNow: () -> Boolean) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val owner: DriverUpdateOwner = viewModel()
+    var foreground by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    // Update only availability. These callbacks never cancel or restart an APK download.
+    SideEffect { owner.foreground = foreground; owner.safeNow = safeNow }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) { foreground = true; owner.foreground = true }
+            if (event == Lifecycle.Event.ON_PAUSE) { foreground = false; owner.foreground = false }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); owner.foreground = false }
+    }
+    LaunchedEffect(safe, foreground) { if (safe && foreground) owner.check(manual = false) }
+    val manual = DriverUpdateRequests.serial
+    LaunchedEffect(manual) {
+        if (manual != owner.lastManual) { owner.lastManual = manual; owner.check(manual = true) }
+    }
+    LaunchedEffect(owner.installRequested, safe, foreground) {
+        if (owner.installRequested && safe && foreground && owner.allowed()) {
+            owner.installRequested = false
+            owner.downloadedApk?.takeIf { it.exists() }?.let { apk ->
+                runCatching { launchDriverApkInstall(context, apk) }
+                    .onSuccess { owner.needPermissionHint = !it; if (it) owner.dismiss() }
+                    .onFailure { owner.statusError = "无法打开系统安装器，请检查系统安装权限" }
+            }
+        }
+    }
+    val target = owner.release ?: return
+    if (!safe || !foreground || !owner.visible()) return
+    val downloading = owner.downloading
+    val progress = owner.progress
+    val downloadedApk = owner.downloadedApk
+    val statusError = owner.statusError
+    val needPermissionHint = owner.needPermissionHint
     val sizeLabel = DriverUpdateRules.formatMegabytes(target.bytes)
     DriverDialog(
-        onDismissRequest = { if (!downloading && !target.forceUpdate) dismissed = true },
+        onDismissRequest = { if (!downloading && !target.forceUpdate) owner.dismiss() },
         title = { Text("发现新版本 ${target.versionName}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,7 +426,7 @@ fun DriverAutoUpdatePrompt() {
         },
         dismissButton = if (!target.forceUpdate) ({
             DriverTextButton(
-                onClick = { dismissed = true },
+                onClick = { owner.dismiss() },
                 enabled = !downloading,
             ) {
                 Text("暂不更新")
@@ -290,34 +439,13 @@ fun DriverAutoUpdatePrompt() {
                     downloadedApk != null -> "立即安装"
                     else -> "立即更新"
                 },
-                enabled = !downloading,
+                enabled = !downloading && !owner.checking,
                 onClick = {
-                    val ready = downloadedApk
-                    if (ready != null && ready.exists()) {
-                        runCatching { launchDriverApkInstall(context, ready) }
-                            .onSuccess { needPermissionHint = !it }
-                            .onFailure { statusError = "无法打开系统安装器，请检查系统安装权限" }
-                        return@PrimaryButton
-                    }
-                    statusError = null
-                    needPermissionHint = false
-                    downloading = true
-                    progress = 0f
-                    scope.launch {
-                        runCatching {
-                            downloadAndVerifyDriverApk(context, target) { pct -> progress = pct }
-                        }.onSuccess { apk ->
-                            downloading = false
-                            downloadedApk = apk
-                            runCatching { launchDriverApkInstall(context, apk) }
-                                .onSuccess { needPermissionHint = !it }
-                                .onFailure { statusError = "无法打开系统安装器，请检查系统安装权限" }
-                        }.onFailure { err ->
-                            downloading = false
-                            if (err is CancellationException) throw err
-                            statusError = err.message ?: "下载失败，请检查网络后重试"
-                        }
-                    }
+                    if (owner.allowed() && !owner.checking) {
+                        if (owner.downloadedApk?.exists() == true) owner.installRequested = true
+                        else owner.download(context.applicationContext, target)
+                    } else DriverUpdateRequests.status = DriverUpdateChecks.BUSY
+
                 },
             )
         },
