@@ -6,7 +6,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -153,7 +152,7 @@ internal fun ColumnScope.MembershipLoad(
         if (resource.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         resource.error?.let { error ->
             Row(
-                Modifier.fillMaxWidth().background(Color(0xFFFFF2E6)).padding(horizontal = 18.dp),
+                Modifier.fillMaxWidth().background(AccentSoft).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(error, color = Orange, fontSize = 15.sp, modifier = Modifier.weight(1f))

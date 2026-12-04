@@ -134,7 +134,7 @@ internal fun BusinessPage(
                 content()
             }
             bottomBar?.let { bar ->
-                Surface(color = Color.White, shadowElevation = 8.dp) {
+                Surface(color = SurfaceColor, shadowElevation = 8.dp) {
                     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp)) {
                         bar()
                     }
@@ -445,7 +445,7 @@ internal fun BusinessImageSelector(
                     },
                     enabled = !processing,
                     shape = RoundedCornerShape(10.dp),
-                    color = Color.White,
+                    color = SurfaceColor,
                     border = BorderStroke(1.dp, Line),
                     modifier = Modifier.heightIn(min = 42.dp),
                 ) {
@@ -515,8 +515,8 @@ internal fun BusinessOutlinedButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = Pale,
             contentColor = GreenStrong,
-            disabledContainerColor = Color(0xFFF3F4F6),
-            disabledContentColor = Color(0xFF9CA3AF),
+            disabledContainerColor = SurfaceMuted,
+            disabledContentColor = DisabledText,
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),

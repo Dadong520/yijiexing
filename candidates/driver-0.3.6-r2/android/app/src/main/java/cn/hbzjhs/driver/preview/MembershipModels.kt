@@ -83,6 +83,8 @@ internal fun mStatus(value: String): String =
         "SUBMITTED",
         "SANDBOX_ACCEPTED" -> "已受理（沙箱）"
         "RENEWED" -> "已续期"
+        "UPGRADED" -> "已升级"
+        "SCHEDULED" -> "到期自动生效"
         "ENDED" -> "已结束"
         "NOT_STARTED" -> "未开始"
         else -> value

@@ -52,7 +52,7 @@ internal fun BusinessBanks(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(Green, GreenStrong)))
+                        .background(Brush.linearGradient(listOf(displayColor(0xFF00897B, 0xFF174A45), displayColor(0xFF00695C, 0xFF0D302D))))
                         .padding(18.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -96,7 +96,7 @@ internal fun BusinessBanks(
                                 shape = RoundedCornerShape(10.dp),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.72f)),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = Color.White.copy(alpha = 0.14f),
+                                    containerColor = SurfaceColor.copy(alpha = 0.14f),
                                     contentColor = Color.White,
                                 ),
                             ) {
@@ -108,7 +108,7 @@ internal fun BusinessBanks(
                             modifier = Modifier.heightIn(min = 42.dp),
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
+                                containerColor = SurfaceColor,
                                 contentColor = Danger,
                             ),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),

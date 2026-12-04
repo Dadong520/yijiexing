@@ -194,6 +194,10 @@ fun AmapCanvas(
         kotlinx.coroutines.delay(20000)
         if (!ready) failed = true
     }
+    val night = DriverAppearance.isNight
+    LaunchedEffect(controller, night) {
+        controller?.mapType = if (night) AMap.MAP_TYPE_NIGHT else AMap.MAP_TYPE_NORMAL
+    }
     LaunchedEffect(ready, points) {
         if (!ready) return@LaunchedEffect
         val actual = points.filter { it.latitude.isFinite() && it.longitude.isFinite() && it.latitude in -85.0..85.0 && it.longitude in -180.0..180.0 }

@@ -13,6 +13,30 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
 @Composable
+internal fun MembershipReminderBanner(payload: JSONObject, navigate: (String) -> Unit) {
+    val changes = payload.optJSONObject("benefits")?.optJSONArray("pendingChanges")
+    val due = mObjects(changes).filter { it.optBoolean("reminderDue") }
+    if (due.isEmpty()) return
+    Surface(color = AccentSoft, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val message = if (due.size == 1) {
+                "订阅即将到期，请于 ${mDate(due.single().mText("startAt", ""), true)} 前支付"
+            } else {
+                "有 ${due.size} 份订阅即将到期，请及时支付"
+            }
+            Text(message, color = Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            DriverTextButton(onClick = {
+                navigate(if (due.size == 1) mRoute("payment", order = due.single().mText("orderId"))
+                         else mRoute("subscriptions"))
+            }) { Text("去支付") }
+        }
+    }
+}
+
+@Composable
 internal fun ColumnScope.MembershipSubscriptionsScreen(
     page: String,
     snapshotId: String,
@@ -28,6 +52,7 @@ internal fun ColumnScope.MembershipSubscriptionsScreen(
     MembershipLoad(resource, { resource.reload(store, path) }) { response ->
         val active = response.optJSONObject("active")
         val history = mObjects(response.optJSONArray("history"))
+        val pendingChanges = mObjects(response.optJSONArray("pendingChanges"))
         val orders = mObjects(response.optJSONArray("orders"))
         val invoices = mObjects(response.optJSONArray("invoices"))
         val subscriptions = (listOfNotNull(active) + history).distinctBy { it.mText("id") }
@@ -106,8 +131,29 @@ internal fun ColumnScope.MembershipSubscriptionsScreen(
                                 )
                             }
                         }
+                        val pending = pendingChanges.firstOrNull { it.mText("city") == subscription.mText("city") }
                         item {
                             SheetCard {
+                                if (pending == null) {
+                                    val target = if (subscription.mText("level") == "VIP") "NORMAL" else "VIP"
+                                    PrimaryButton("变更订阅") {
+                                        navigate(mRoute("checkout", city = subscription.mText("city"), level = target))
+                                    }
+                                } else {
+                                    val paid = pending.mText("status") == "SCHEDULED"
+                                    val start = mDate(pending.mText("startAt", ""), true)
+                                    val detail = if (paid) "已支付，将于 $start 自动生效。"
+                                        else "请在 $start 前支付 ${mMoney(pending.mLong("amount"))}。逾期未支付，当前订阅到期注销。"
+                                    MembershipNotice(
+                                        "已预约降级至${pending.mText("levelName")}",
+                                        detail,
+                                        pending.optBoolean("reminderDue"),
+                                    )
+                                    if (!paid) PrimaryButton("支付下一期费用") {
+                                        navigate(mRoute("payment", order = pending.mText("orderId")))
+                                    }
+                                }
+                                HorizontalDivider(color = Line, modifier = Modifier.padding(vertical = 12.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f).padding(end = 10.dp)) {
                                         Text("沙箱自动续费状态", fontWeight = FontWeight.SemiBold)
@@ -176,7 +222,7 @@ internal fun ColumnScope.MembershipSubscriptionsScreen(
                             MenuRow("location", "浏览其他城市等级", "不改变已有订阅") { navigate(mRoute("city")) }
                         }
                     }
-                    val expired = subscriptions.filter { it.mText("status") != "ACTIVE" }
+                    val expired = subscriptions.filter { it.mText("status") !in setOf("ACTIVE", "SCHEDULED") }
                     if (expired.isNotEmpty()) item { SectionTitle("历史订阅") }
                     expired.forEach { subscription ->
                         item {

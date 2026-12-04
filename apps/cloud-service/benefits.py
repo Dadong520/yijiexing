@@ -53,22 +53,92 @@ class BenefitsMixin:
         reason='ORDER_LIMIT' if completed>=limit else ('DAYS_LIMIT' if expired else '')
         return {'status':'ENDED' if expired else 'ACTIVE','startAt':account['trial_start'],'endAt':stamp(start+dt.timedelta(days=days)),'daysTotal':days,'daysUsed':used,'daysRemaining':max(0,days-used),'ordersLimit':limit,'ordersCompleted':completed,'ordersRemaining':max(0,limit-completed),'endReason':reason,'reason':{'ORDER_LIMIT':'完成订单达到体验上限','DAYS_LIMIT':'体验天数已结束','':'体验中'}[reason],'policy':'全账户首次云端演示登录开始；仅已完成且支付订单计数；取消单不计，跨城不重置。'}
     def subscriptions(self,driver):
-        subs=[json.loads(r['payload']) for r in self.db.execute('SELECT payload FROM subscriptions WHERE driver=? ORDER BY created DESC',(driver,))]
-        for s in subs:
-            if s['status']=='ACTIVE' and parse_time(s['endAt'])<=now():
-                s['status']='EXPIRED';s['autoRenew']=False;s['nextChargeAt']=None
-                self.db.execute('UPDATE subscriptions SET payload=? WHERE id=?',(dumps(s),s['id']))
-            s['daysRemaining']=max(0,int((parse_time(s['endAt'])-now()).total_seconds()+86399)//86400)
-        orders=[json.loads(r['payload']) for r in self.db.execute('SELECT payload FROM member_orders WHERE driver=? ORDER BY created DESC',(driver,))]
-        invoices=[json.loads(r['payload']) for r in self.db.execute('SELECT payload FROM invoices WHERE driver=? ORDER BY created DESC',(driver,))]
-        active=next((s for s in subs if s['status']=='ACTIVE'),None)
-        return {'active':active,'activeSubscriptions':[s for s in subs if s['status']=='ACTIVE'],'history':subs,'orders':orders,'invoices':invoices,'sandbox':True}
+        current=now()
+        subs=[json.loads(r['payload']) for r in self.db.execute(
+            'SELECT payload FROM subscriptions WHERE driver=? ORDER BY created DESC',(driver,))]
+        orders=[json.loads(r['payload']) for r in self.db.execute(
+            'SELECT payload FROM member_orders WHERE driver=? ORDER BY created DESC',(driver,))]
+        orders_by_id={o['id']:o for o in orders}
+        for sub in subs:
+            end=parse_time(sub['endAt'])
+            if sub['status']=='ACTIVE' and end<=current:
+                sub.update(status='EXPIRED',autoRenew=False,nextChargeAt=None)
+                self.save_membership_record('subscriptions',sub)
+            if sub['status']=='SCHEDULED' and parse_time(sub['startAt'])<=current:
+                sub['status']='ACTIVE' if end>current else 'EXPIRED'
+                self.save_membership_record('subscriptions',sub)
+                order=orders_by_id[sub['orderId']]
+                order['entitlementsStatus']=sub['status']
+                self.save_membership_record('member_orders',order)
+            sub['daysRemaining']=self.membership_days_remaining(end,current)
+        pending=[]
+        for order in orders:
+            if order.get('changeType')!='DOWNGRADE':
+                continue
+            if order['status'] not in ('SUCCESS','EXPIRED') and parse_time(order['startAt'])<=current:
+                order.update(status='EXPIRED',entitlementsStatus='EXPIRED')
+                self.save_membership_record('member_orders',order)
+            awaiting_payment=order['status'] not in ('SUCCESS','EXPIRED')
+            scheduled=order['entitlementsStatus']=='SCHEDULED'
+            if awaiting_payment or scheduled:
+                pending.append({
+                    'orderId':order['id'],'city':order['city'],'cityName':order['cityName'],
+                    'levelName':order['levelName'],'amount':order['amount'],
+                    'startAt':order['startAt'],'remindAt':order['remindAt'],
+                    'status':'SCHEDULED' if scheduled else 'AWAITING_PAYMENT',
+                    'reminderDue':awaiting_payment and parse_time(order['remindAt'])<=current,
+                })
+        invoices=[json.loads(r['payload']) for r in self.db.execute(
+            'SELECT payload FROM invoices WHERE driver=? ORDER BY created DESC',(driver,))]
+        active=[s for s in subs if s['status']=='ACTIVE']
+        return {'active':next(iter(active),None),'activeSubscriptions':active,'history':subs,
+                'orders':orders,'invoices':invoices,'pendingChanges':pending,'sandbox':True}
+
+    def save_membership_record(self,table,record):
+        self.db.execute(f'UPDATE {table} SET payload=? WHERE id=?',(dumps(record),record['id']))
+
+    @staticmethod
+    def membership_days_remaining(end,current):
+        remaining=max(dt.timedelta(),end-current)
+        return remaining.days + bool(remaining.seconds or remaining.microseconds)
+
+    def subscription_change_quote(self,active,level,current):
+        if active['level']=='VIP':
+            return {'changeType':'DOWNGRADE','amount':level['price'],'startAt':active['endAt'],
+                    'remindAt':stamp(parse_time(active['endAt'])-dt.timedelta(days=7))}
+        end=parse_time(active['endAt'])
+        # Use the paid plan's original annual price and the remaining part of the same term.
+        previous_price=active['rightsSnapshot'].get('price',active['amount'])
+        delta=max(0,level['price']-previous_price)
+        # Use complete billable days (any started remaining day counts), rounded up to whole cents.
+        days=min(365,self.membership_days_remaining(end,current))
+        return {'changeType':'UPGRADE','amount':(delta*days+364)//365,'endAt':active['endAt']}
+
     def catalog(self,driver,city=None):
         a=self.account(driver);city=city or json.loads(a['profile'])['driver']['city'];c=self.city(city)
         config,sources,version=self.effective(city);sublist=self.subscriptions(driver)
         sub=next((s for s in sublist['activeSubscriptions'] if s['city']==city),None)
         trial=self.trial_status(a,config)
-        return {'city':c,'cities':CITIES,'version':version,'source':sources.get('levels.NORMAL.price',{'label':'全国默认'})['label'],'sources':sources,'levels':[self.level_payload(l,config,sources,version) for l in ('TRIAL','NORMAL','VIP')],'trial':trial,'subscription':sub,'active':sub,'subscriptions':sublist['history'],'orders':sublist['orders'],'invoices':sublist['invoices'],'currentLevel':sub['level'] if sub else ('TRIAL' if trial['status']=='ACTIVE' else 'EXPIRED'),'canAccept':bool(sub or (trial['status']=='ACTIVE' and config['systemEnabled'] and config['levels']['TRIAL']['enabled'])),'serverTime':stamp(),'sandbox':True,'notice':'云端演示隔离服务；支付、发票和续费均为沙箱状态，不收款或扣款。','pendingPolicies':['在期订阅不重复购买；提前续费与升级折算尚未开放','首年优惠资格未确认，不自动使用','升级与剩余价值折算未确认，暂不开放升级','订阅限购买城市；跨城规则待业务确认','未接支付机构，续费开关仅记录云端演示意愿，不安排实际扣款']}
+        levels=[self.level_payload(l,config,sources,version) for l in ('TRIAL','NORMAL','VIP')]
+        pending=next((o for o in sublist['pendingChanges'] if o['city']==city),None)
+        quotes={}
+        if sub and not pending:
+            for level in levels:
+                if level['id'] not in ('TRIAL',sub['level']) and level['saleEnabled']:
+                    quotes[level['id']]=self.subscription_change_quote(sub,level,now())
+        missed_downgrade=any(o.get('changeType')=='DOWNGRADE' and o['city']==city and
+                             o['status']=='EXPIRED' for o in sublist['orders'])
+        trial_available=not missed_downgrade and trial['status']=='ACTIVE'
+        return {'city':c,'cities':CITIES,'version':version,'source':sources.get('levels.NORMAL.price',{'label':'全国默认'})['label'],'sources':sources,'levels':levels,'trial':trial,'subscription':sub,'active':sub,'subscriptions':sublist['history'],'orders':sublist['orders'],'invoices':sublist['invoices'],'pendingChanges':sublist['pendingChanges'],'subscriptionChangeQuotes':quotes,'currentLevel':sub['level'] if sub else ('TRIAL' if trial_available else 'EXPIRED'),'canAccept':bool(sub or (trial_available and config['systemEnabled'] and config['levels']['TRIAL']['enabled'])),'serverTime':stamp(),'sandbox':True,'notice':'云端演示隔离服务；支付、发票和续费均为沙箱状态，不收款或扣款。','pendingPolicies':['首年优惠资格未确认，不自动使用','订阅限购买城市；跨城规则待业务确认','未接支付机构，续费开关仅记录云端演示意愿，不安排实际扣款']}
+
+    def membership_reminder_notices(self,driver):
+        return [
+            {'id':'MEMBER-DOWNGRADE-'+change['orderId'],'title':'司机订阅即将到期',
+             'content':f"{change['cityName']}的订阅即将到期，请在到期前支付{change['levelName']}费用。",
+             'createdAt':change['remindAt'],'type':'MEMBERSHIP','memberOrderId':change['orderId']}
+            for change in self.subscriptions(driver)['pendingChanges'] if change['reminderDue']
+        ]
+
     def check_right(self,driver,key,city=None):
         cat=self.catalog(driver,city)
         require(cat['canAccept'],'体验已结束或当前城市等级未开放新增接单；历史订单、钱包、提现、资质与客服仍可使用',403,{'reason':'TRIAL_ENDED' if cat['trial']['status']=='ENDED' else 'LEVEL_DISABLED','trial':cat['trial']})
@@ -88,17 +158,42 @@ class BenefitsMixin:
         key=textfield(p.get('idempotencyKey'),'幂等标识',1,100)
         existing=self.db.execute('SELECT payload FROM member_orders WHERE driver=? AND idem=?',(driver,key)).fetchone()
         identity={k:p.get(k) for k in ('city','level','version','agree','autoRenew','paymentMethod')}
+        if 'changeType' in p:
+            identity['changeType']=p['changeType']
+            identity['previousSubscriptionId']=p.get('previousSubscriptionId')
+            identity['quotedAmount']=p.get('quotedAmount')
         if existing:
             o=json.loads(existing['payload']);require(o['requestIdentity']==identity,'该幂等标识已用于不同订单',409)
             return {'order':o,'idempotent':True}
         cat=self.catalog(driver,city);require(p.get('version')==cat['version'],'价格配置已变化，请刷新并重新确认',409,{'version':cat['version']})
         lev=next(l for l in cat['levels'] if l['id']==code);require(lev['saleEnabled'],'该城市等级暂未开放购买',403)
-        sub=cat['subscription'];require(sub is None,'当前城市已有在期订阅，当前权益保留至到期；提前续费与升级折算尚未开放，请到期后购买',409)
-        o={'id':uid('MO'),'city':city,'cityName':cat['city']['name'],'level':code,'levelName':lev['name'],'amount':lev['price'],'originalAmount':lev['price'],'discount':0,'status':'PENDING','entitlementsStatus':'PENDING','startAt':None,'endAt':None,'autoRenew':p.get('autoRenew',False),'paymentMethod':method,'version':cat['version'],'rightsSnapshot':clone(lev),'createdAt':stamp(),'sandbox':True,'requestIdentity':identity,'period':'YEAR','periodLabel':'年付365天','agreementVersion':'local-membership-v1','trialPolicy':cat['trial']['policy']}
-        self.db.execute('INSERT INTO member_orders VALUES (?,?,?,?,?)',(o['id'],driver,key,dumps(o),stamp()))
+        sub=cat['subscription']
+        change_type=p.get('changeType')
+        require(change_type in (None,'UPGRADE','DOWNGRADE'),'订阅变更类型不合法')
+        current=now()
+        o={'id':uid('MO'),'city':city,'cityName':cat['city']['name'],'level':code,'levelName':lev['name'],'amount':lev['price'],'originalAmount':lev['price'],'discount':0,'status':'PENDING','entitlementsStatus':'PENDING','startAt':None,'endAt':None,'autoRenew':p.get('autoRenew',False),'paymentMethod':method,'version':cat['version'],'rightsSnapshot':clone(lev),'createdAt':stamp(current),'sandbox':True,'requestIdentity':identity,'period':'YEAR','periodLabel':'年付365天','agreementVersion':'local-membership-v1','trialPolicy':cat['trial']['policy']}
+        if not change_type:
+            require(sub is None,'当前城市已有在期订阅，请使用订阅变更入口',409)
+        else:
+            require(sub is not None and sub['id']==p.get('previousSubscriptionId')
+                    and parse_time(sub['endAt'])>current,'当前订阅已变化，请重新选择',409)
+            require(not any(c['city']==city for c in cat['pendingChanges']),
+                    '当前城市已有预约降级，请在我的订阅查看',409)
+            require(code!=sub['level'],'请选择不同的订阅等级',409)
+            quote=self.subscription_change_quote(sub,lev,current)
+            require(type(p.get('quotedAmount')) is int and quote['amount']==p['quotedAmount']
+                    and quote['changeType']==change_type,'订阅变更报价已变化，请刷新后确认',409)
+            o.update(quote,previousSubscriptionId=sub['id'],autoRenew=False)
+            if change_type=='UPGRADE':
+                o.update(periodLabel='升级至原订阅到期',quoteExpiresAt=stamp(
+                    min(parse_time(sub['endAt']),current+dt.timedelta(days=1))))
+            else:
+                o['endAt']=stamp(parse_time(o['startAt'])+dt.timedelta(days=365))
+        self.db.execute('INSERT INTO member_orders VALUES (?,?,?,?,?)',(o['id'],driver,key,dumps(o),stamp(current)))
         self.audit('DRIVER:'+driver,'membership.create',None,o)
         return {'order':o}
     def member_order(self,driver,oid):
+        self.subscriptions(driver)
         r=self.db.execute('SELECT payload FROM member_orders WHERE id=? AND driver=?',(oid,driver)).fetchone();require(r is not None,'会员订单不存在',404)
         return json.loads(r['payload'])
     def pay_member(self,driver,p):
@@ -110,27 +205,52 @@ class BenefitsMixin:
         if o['status']=='SUCCESS':
             sub=next((s for s in self.subscriptions(driver)['history'] if s['orderId']==o['id']),None)
             return {'order':o,'subscription':sub,'idempotent':True}
-        if outcome=='SUCCESS':
-            cat=self.catalog(driver,o['city']);lev=next(l for l in cat['levels'] if l['id']==o['level'])
-            require(lev['saleEnabled'],'等级已停售，云端演示支付未扣款，请返回重新选择',409)
-            require(cat['version']==o['version'] and lev['price']==o['amount'],'支付前配置已变化，沙箱未收款，请重新确认新价格',409,{'amount':lev['price'],'version':cat['version']})
-            active=cat['subscription'];require(active is None,'已有在期订阅，当前版本不支持提前重复购买或升级折算',409)
-            start=parse_time(active['endAt']) if active else now();end=start+dt.timedelta(days=365)
-            if active:
-                # One aggregate active subscription per city/level; new record preserves old snapshot/history.
-                old=clone(active);old['status']='RENEWED';old['autoRenew']=False;old['nextChargeAt']=None
-                self.db.execute('UPDATE subscriptions SET payload=? WHERE id=?',(dumps(old),old['id']))
-            sub={'id':uid('MS'),'orderId':o['id'],'city':o['city'],'cityName':o['cityName'],'level':o['level'],'levelName':o['levelName'],'amount':o['amount'],'status':'ACTIVE','startAt':stamp(now()) if active else stamp(start),'paidPeriodStartAt':stamp(start),'endAt':stamp(end),'autoRenew':o['autoRenew'],'nextChargeAt':stamp(end) if o['autoRenew'] else None,'paymentMethod':o['paymentMethod'],'version':o['version'],'rightsSnapshot':o['rightsSnapshot'],'createdAt':stamp(),'sandbox':True,'renewalNotice':'仅云端演示续费意愿，不是支付机构签约，不实际扣款'}
-            o.update(status='SUCCESS',entitlementsStatus='ACTIVE',startAt=stamp(start),endAt=stamp(end),paidAt=stamp(),subscriptionId=sub['id'])
-            self.db.execute('INSERT INTO subscriptions VALUES (?,?,?,?)',(sub['id'],driver,dumps(sub),stamp()))
-            self.audit('SANDBOX_PROVIDER','membership.payment.success',None,{'orderId':o['id'],'subscriptionId':sub['id'],'amount':o['amount']})
-            result={'order':o,'subscription':sub}
-        else:
+        require(o['status']!='EXPIRED','预约降级已过期，请重新选择订阅',409)
+        if outcome!='SUCCESS':
             o['status']={'FAILED':'FAILED','CANCEL':'CANCELLED','PENDING':'PROCESSING'}[outcome]
-            result={'order':o}
-        self.db.execute('UPDATE member_orders SET payload=? WHERE id=?',(dumps(o),o['id']))
-        return result
+            self.save_membership_record('member_orders',o)
+            return {'order':o}
+
+        cat=self.catalog(driver,o['city'])
+        lev=next(l for l in cat['levels'] if l['id']==o['level'])
+        active=cat['subscription']
+        current=now()
+        change=o.get('changeType')
+        if change=='DOWNGRADE':
+            # The driver reserved this plan at the displayed price and can pay through the deadline.
+            start=parse_time(o['startAt'])
+            require(active and active['id']==o['previousSubscriptionId'] and current<start,
+                    '预约降级已过期，请重新选择订阅',409)
+            end=parse_time(o['endAt'])
+            status='SCHEDULED'
+        else:
+            require(lev['saleEnabled'],'等级已停售，云端演示支付未扣款，请返回重新选择',409)
+            require(cat['version']==o['version'] and lev['price']==o['originalAmount'],
+                    '支付前配置已变化，沙箱未收款，请重新确认新价格',409,
+                    {'amount':lev['price'],'version':cat['version']})
+            start=current
+            status='ACTIVE'
+            if change=='UPGRADE':
+                require(active and active['id']==o['previousSubscriptionId'] and
+                        current<parse_time(o['quoteExpiresAt']),'升级报价已失效，请重新确认',409)
+                require(not any(c['city']==o['city'] for c in cat['pendingChanges']),
+                        '已有预约降级，不能继续支付这笔升级订单',409)
+                end=parse_time(active['endAt'])
+                o['autoRenew']=active['autoRenew']
+                old=clone(active)
+                old.update(status='UPGRADED',autoRenew=False,nextChargeAt=None,replacedAt=stamp(current))
+                self.save_membership_record('subscriptions',old)
+            else:
+                require(active is None,'已有在期订阅，请使用订阅变更入口',409)
+                end=start+dt.timedelta(days=365)
+        sub={'id':uid('MS'),'orderId':o['id'],'city':o['city'],'cityName':o['cityName'],'level':o['level'],'levelName':o['levelName'],'amount':o['amount'],'status':status,'startAt':stamp(start),'paidPeriodStartAt':stamp(start),'endAt':stamp(end),'autoRenew':o['autoRenew'],'nextChargeAt':stamp(end) if o['autoRenew'] else None,'paymentMethod':o['paymentMethod'],'version':o['version'],'rightsSnapshot':o['rightsSnapshot'],'createdAt':stamp(current),'sandbox':True,'renewalNotice':'仅云端演示续费意愿，不是支付机构签约，不实际扣款'}
+        o.update(status='SUCCESS',entitlementsStatus=status,startAt=stamp(start),endAt=stamp(end),paidAt=stamp(current),subscriptionId=sub['id'])
+        self.db.execute('INSERT INTO subscriptions VALUES (?,?,?,?)',(sub['id'],driver,dumps(sub),stamp(current)))
+        self.save_membership_record('member_orders',o)
+        self.audit('SANDBOX_PROVIDER','membership.payment.success',None,{'orderId':o['id'],'subscriptionId':sub['id'],'amount':o['amount']})
+        return {'order':o,'subscription':sub}
     def renewal(self,driver,p):
+        self.subscriptions(driver)
         r=self.db.execute('SELECT payload FROM subscriptions WHERE id=? AND driver=?',(p.get('subscriptionId'),driver)).fetchone();require(r is not None,'订阅不存在',404)
         s=json.loads(r['payload']);require(s['status']=='ACTIVE','仅在期订阅可调整续费')
         enabled=p.get('enabled');require(isinstance(enabled,bool),'续费状态须为布尔值')

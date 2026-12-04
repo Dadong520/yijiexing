@@ -350,6 +350,16 @@ internal fun InAppNavigationPanel(
             controller.release()
         }
     }
+    val night = DriverAppearance.isNight
+    LaunchedEffect(naviView, night) {
+        naviView?.let { view ->
+            // Verified against the bundled 11.2.100 SDK; DAY/NIGHT disables SDK's own auto clock.
+            // Updating view options keeps the same engine, route gate, view and camera.
+            view.viewOptions = view.viewOptions.apply {
+                setMapStyle(if (night) com.amap.api.navi.enums.MapStyle.NIGHT else com.amap.api.navi.enums.MapStyle.DAY, null)
+            }
+        }
+    }
     Box(modifier) {
         naviView?.let { view -> key(view) { AndroidView(factory = { view }, modifier = Modifier.fillMaxSize()) } }
         when (val s = controller.status) {
@@ -359,7 +369,7 @@ internal fun InAppNavigationPanel(
             is NaviStatus.Navigating -> Unit
         }
         controller.arrivalHint?.let { hint ->
-            Surface(Modifier.align(Alignment.BottomCenter).padding(8.dp), color = Color.White, shadowElevation = 2.dp) {
+            Surface(Modifier.align(Alignment.BottomCenter).padding(8.dp), color = SurfaceColor, shadowElevation = 2.dp) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(hint, fontSize = 13.sp, color = Ink, modifier = Modifier.weight(1f))
                     DriverTextButton(onClick = { controller.arrivalHint = null }) { Text("知道了") }
@@ -371,14 +381,14 @@ internal fun InAppNavigationPanel(
 
 @Composable
 private fun StatusChip(text: String, modifier: Modifier) {
-    Surface(modifier.padding(8.dp), color = Color.White.copy(alpha = .95f), shadowElevation = 2.dp) {
+    Surface(modifier.padding(8.dp), color = SurfaceColor.copy(alpha = .95f), shadowElevation = 2.dp) {
         Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), fontSize = 13.sp, color = Ink)
     }
 }
 
 @Composable
 private fun FailureCard(message: String, onRetry: (() -> Unit)?, onExit: () -> Unit, modifier: Modifier) {
-    Surface(modifier.padding(16.dp), color = Color.White, shadowElevation = 3.dp) {
+    Surface(modifier.padding(16.dp), color = SurfaceColor, shadowElevation = 3.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(message, fontSize = 15.sp, color = Ink)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -397,7 +407,7 @@ private fun NavigationMessage(modifier: Modifier, message: String, onRetry: (() 
 @Composable
 private fun NavigationNotice(modifier: Modifier, onAgree: () -> Unit, onExit: () -> Unit) {
     val context = LocalContext.current
-    Surface(modifier, color = Color.White) {
+    Surface(modifier, color = SurfaceColor) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("启用应用内导航", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text(AmapRuntime.NAVIGATION_NOTICE, fontSize = 14.sp, lineHeight = 21.sp, color = Ink)
