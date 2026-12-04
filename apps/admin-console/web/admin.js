@@ -698,17 +698,18 @@ function overview() {
   var donutHtml = '<div class="empty">暂无订单状态占比数据</div>';
   if (ordersLoaded && orders.length > 0) {
     var nowMs = Date.now();
+    var fullDateOptions = { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Shanghai' };
     var dayBuckets = [];
     for (var di = 6; di >= 0; di--) {
       var dObj = new Date(nowMs - di * 86400000);
-      var key = dObj.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit', timeZone: 'Asia/Shanghai' });
-      dayBuckets.push({ key: key, count: 0 });
+      var key = dObj.toLocaleDateString('zh-CN', fullDateOptions);
+      dayBuckets.push({ key: key, label: key.slice(5), count: 0 });
     }
     orders.forEach(function (o) {
       if (!o || !o.createdAt) return;
       var ts = new Date(o.createdAt).getTime();
-      if (!Number.isFinite(ts)) return;
-      var k = new Date(ts).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit', timeZone: 'Asia/Shanghai' });
+      if (!Number.isFinite(ts) || ts > nowMs) return;
+      var k = new Date(ts).toLocaleDateString('zh-CN', fullDateOptions);
       for (var bi = 0; bi < dayBuckets.length; bi++) {
         if (dayBuckets[bi].key === k) {
           dayBuckets[bi].count++;
@@ -720,7 +721,7 @@ function overview() {
     var pts = dayBuckets.map(function (b, idx) {
       var x = 28 + idx * 60;
       var y = Math.round(104 - (b.count / maxBucket) * 76);
-      return { x: x, y: y, key: b.key, count: b.count };
+      return { x: x, y: y, key: b.label, count: b.count };
     });
     var lineD = pts.map(function (p, i) { return (i === 0 ? 'M ' : 'L ') + p.x + ' ' + p.y; }).join(' ');
     var areaD = lineD + ' L ' + pts[pts.length - 1].x + ' 108 L ' + pts[0].x + ' 108 Z';
