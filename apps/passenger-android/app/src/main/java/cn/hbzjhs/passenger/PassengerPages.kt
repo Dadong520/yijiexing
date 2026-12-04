@@ -29,6 +29,7 @@ fun PassengerFullPage(
     // Pages that must bring a part of themselves into view (for example the place picker's query) pass their own.
     scrollState: ScrollState = rememberScrollState(),
     headerTrailing: (@Composable RowScope.() -> Unit)? = null,
+    pinnedContent: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     PassengerModalSlot()
@@ -76,6 +77,7 @@ fun PassengerFullPage(
                 }
                 }
                 HorizontalDivider(color = DividerTone)
+                pinnedContent?.invoke(this)
                 Column(
                     modifier = Modifier.weight(1f).fillMaxWidth()
                         .verticalScroll(scrollState)

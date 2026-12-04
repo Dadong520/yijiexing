@@ -13,7 +13,14 @@ import com.amap.api.services.geocoder.GeocodeSearch
 import com.amap.api.services.geocoder.RegeocodeQuery
 
 /** The name, selected coordinates and original provider point travel together. */
-data class SearchedAddress(val name: String, val latitude: Double, val longitude: Double, val metadata: JSONObject? = null)
+data class SearchedAddress(
+  val name: String,
+  val latitude: Double,
+  val longitude: Double,
+  val metadata: JSONObject? = null,
+  val title: String = name,
+  val detail: String = "",
+)
 
 @Suppress("DEPRECATION")
 suspend fun searchSystemAddresses(context: Context, query: String, city: String = ""): List<SearchedAddress> = withContext(Dispatchers.IO) {
@@ -25,9 +32,14 @@ suspend fun searchSystemAddresses(context: Context, query: String, city: String 
       PoiSearch(context.applicationContext, request).searchPOI()?.pois.orEmpty().mapNotNull { place ->
         val point = place.latLonPoint ?: return@mapNotNull null
         val normalized = normalizeAmapPoint(context, point.latitude, point.longitude)
-        val name = listOfNotNull(place.title, place.cityName, place.adName, place.snippet)
-          .filter { it.isNotBlank() }.distinct().joinToString(" · ").take(100)
-        if (name.length < 2) null else SearchedAddress(name, normalized.latitude, normalized.longitude, normalized.metadata)
+        val parts = listOfNotNull(place.title, place.cityName, place.adName, place.snippet)
+          .filter { it.isNotBlank() }.distinct()
+        val name = parts.joinToString(" · ").take(100)
+        if (name.length < 2) null else SearchedAddress(
+          name, normalized.latitude, normalized.longitude, normalized.metadata,
+          title = parts.first(),
+          detail = parts.drop(1).joinToString(" · "),
+        )
       }.distinctBy { Triple(it.name, it.latitude, it.longitude) }
     } catch (e: AMapException) {
       throw IllegalStateException("高德地点搜索暂不可用（服务代码 ${e.errorCode}），请检查配置或稍后重试")
