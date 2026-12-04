@@ -65,7 +65,7 @@ internal fun BusinessBanks(
                             modifier = Modifier.weight(1f).padding(start = 12.dp),
                         )
                         if (card.optBoolean("isDefault"))
-                            Pill("默认", GreenStrong, Color.White.copy(alpha = 0.92f))
+                            Pill("默认", Color(0xFF00695C), Color.White.copy(alpha = 0.92f))
                     }
                     Text(
                         bCardNumber(card),
@@ -415,10 +415,50 @@ internal fun BusinessWithdraw(
                     color = Green,
                     fontSize = 38.sp,
                     fontWeight = FontWeight.Bold,
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
                 BusinessField(amount, { amount = it.take(12) }, "提现金额（元）", numeric = true)
-                BusinessTextButton(onClick = { amount = money(state.balance) }) { Text("全部提现") }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("50元" to 5000L, "100元" to 10000L, "200元" to 20000L).forEach { (chipLabel, chipCents) ->
+                        val chipEnabled = state.balance >= chipCents
+                        Surface(
+                            onClick = { amount = money(chipCents); validation = "" },
+                            enabled = chipEnabled,
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (chipEnabled) Pale else SurfaceMuted,
+                            border = BorderStroke(1.dp, if (chipEnabled) Line else Hairline),
+                        ) {
+                            Text(
+                                chipLabel,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (chipEnabled) GreenStrong else DisabledText,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    val allEnabled = state.balance > 0L
+                    Surface(
+                        onClick = { amount = money(state.balance); validation = "" },
+                        enabled = allEnabled,
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (allEnabled) BrandMist else SurfaceMuted,
+                        border = BorderStroke(1.dp, if (allEnabled) Green.copy(alpha = 0.35f) else Hairline),
+                    ) {
+                        Text(
+                            "全部提现",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (allEnabled) GreenStrong else DisabledText,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                }
             }
         }
         item { SectionTitle("到账银行卡", action = "管理", onAction = { navigate("bank") }) }

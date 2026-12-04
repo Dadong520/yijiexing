@@ -13,6 +13,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -145,12 +146,13 @@ fun DriverPermissions(
     val shouldShow = forceOpen || !seenGuide
     if (!shouldShow) return false
 
-    val primaryGreen = Color(0xFF00796B)
-    val lightGreen = Color(0xFFE0F2F1)
-    val textDark = Color(0xFF212121)
-    val textGrey = Color(0xFF757575)
-    val statusOk = Color(0xFF2E7D32)
-    val statusWarn = Color(0xFFE65100)
+    val primaryGreen = GreenStrong
+    val primaryBtnColor = if (DriverAppearance.isNight) Color(0xFF0F766E) else Green
+    val lightGreen = BrandMist
+    val textDark = Ink
+    val textGrey = Muted
+    val statusOk = Success
+    val statusWarn = Warm
 
     Dialog(
         onDismissRequest = {
@@ -166,7 +168,8 @@ fun DriverPermissions(
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight(0.88f),
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceColor)
+            colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+            border = BorderStroke(0.5.dp, Hairline),
         ) {
             Column(
                 modifier = Modifier
@@ -196,8 +199,8 @@ fun DriverPermissions(
                     // 1. 精确定位
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9))
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceMuted)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(
@@ -234,8 +237,8 @@ fun DriverPermissions(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth().height(44.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = primaryGreen),
-                                shape = RoundedCornerShape(8.dp)
+                                colors = ButtonDefaults.buttonColors(containerColor = primaryBtnColor),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text("授权定位 / 打开定位服务", fontSize = 14.sp, color = Color.White)
                             }
@@ -245,8 +248,8 @@ fun DriverPermissions(
                     // 2. 消息通知与渠道
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9))
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceMuted)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(
@@ -304,8 +307,8 @@ fun DriverPermissions(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth().height(44.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = primaryGreen),
-                                shape = RoundedCornerShape(8.dp)
+                                colors = ButtonDefaults.buttonColors(containerColor = primaryBtnColor),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text("设置系统通知与渠道", fontSize = 14.sp, color = Color.White)
                             }
@@ -315,8 +318,8 @@ fun DriverPermissions(
                     // 3. 悬浮窗提醒
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9))
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceMuted)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(
@@ -352,8 +355,8 @@ fun DriverPermissions(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth().height(44.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = primaryGreen),
-                                shape = RoundedCornerShape(8.dp)
+                                colors = ButtonDefaults.buttonColors(containerColor = primaryBtnColor),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text(if (overlayGranted) "已具备权限，开启浮窗功能" else "去系统授权悬浮窗", fontSize = 14.sp, color = Color.White)
                             }
@@ -363,8 +366,8 @@ fun DriverPermissions(
                     // 4. 电池与后台说明（可选列表）
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9))
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceMuted)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text("4. 电池优化与后台听单说明 (可选)", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = textDark)
@@ -388,7 +391,7 @@ fun DriverPermissions(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth().height(44.dp),
-                                shape = RoundedCornerShape(8.dp)
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text("查看系统电池优化设置", fontSize = 14.sp, color = primaryGreen)
                             }
@@ -409,7 +412,7 @@ fun DriverPermissions(
                             onDismiss()
                         },
                         modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(12.dp)
                     ) {
                         Text("稍后设置", fontSize = 14.sp, color = textGrey)
                     }
@@ -421,8 +424,8 @@ fun DriverPermissions(
                             onDismiss()
                         },
                         modifier = Modifier.weight(1f).height(44.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = primaryGreen),
-                        shape = RoundedCornerShape(8.dp)
+                        colors = ButtonDefaults.buttonColors(containerColor = primaryBtnColor),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
                         Text("完成指引", fontSize = 14.sp, color = Color.White)
                     }

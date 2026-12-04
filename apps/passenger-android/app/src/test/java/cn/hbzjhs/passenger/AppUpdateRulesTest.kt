@@ -60,4 +60,22 @@ class AppUpdateRulesTest {
     fields.put("downloadPath", "/download-passenger.apk").put("bytes", 128L * 1024 * 1024 + 1)
     assertNull(parse())
   }
+  @Test
+  fun checkedManifestDistinguishesCurrentVersionFromUnavailableAndReplacedArtifact() {
+    val entry = JSONObject().put("versionCode", 31).put("versionName", "experience")
+      .put("downloadPath", "/download-passenger.apk").put("sha256", "a".repeat(64)).put("bytes", 200)
+    fun raw() = JSONObject().put("passenger", entry).toString()
+    assertNull(AppUpdateRules.checkedRelease(raw(), 31, "https://demo.example"))
+    val first = AppUpdateRules.checkedRelease(raw(), 30, "https://demo.example")!!
+    entry.put("sha256", "b".repeat(64)).put("bytes", 300)
+    val replacement = AppUpdateRules.checkedRelease(raw(), 30, "https://demo.example")!!
+    org.junit.Assert.assertNotEquals(first, replacement)
+    assertEquals(300L, replacement.bytes)
+    for (invalid in listOf("{}", "not json", raw().replace("b".repeat(64), "bad"))) {
+      org.junit.Assert.assertTrue(runCatching {
+        AppUpdateRules.checkedRelease(invalid, 31, "https://demo.example")
+      }.isFailure)
+    }
+  }
+
 }

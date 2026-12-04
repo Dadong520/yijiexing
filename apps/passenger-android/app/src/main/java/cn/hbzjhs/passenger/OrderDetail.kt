@@ -14,7 +14,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -130,7 +132,7 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
         if (cancellable)
           OutlinedButton(
             onClick = { if (pickShield.allows()) { cancelChoice = "行程计划有变"; cancelOther = ""; dialog = "cancel" } },
-            enabled = !busy && !pickShield.active,
+            enabled = !busy,
             modifier = (if (payable) Modifier.weight(1f) else Modifier.fillMaxWidth()).fillMaxHeight().heightIn(min = 50.dp),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, if (busy) Line else DangerLine),
@@ -143,7 +145,7 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
           GradientButton(
             if (negotiated) "核对第 ${o.optInt("quoteVersion")} 版并支付 ¥${money(o.optLong("fare"))}"
             else "去支付 ¥${money(o.optLong("fare"))}",
-            !busy && !pickShield.active,
+            !busy,
             modifier = Modifier.weight(if (cancellable) 1.6f else 1f).fillMaxHeight(),
           ) {
             if (!pickShield.allows()) return@GradientButton
@@ -215,14 +217,21 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
           HorizontalDivider(color = DividerTone)
           Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Text(
-                if (o.optBoolean("destinationPending")) "费用待定"
-                else "¥${money(o.optLong("fare"))}",
-                fontSize = 34.sp,
-                lineHeight = 40.sp,
-                fontWeight = FontWeight.Bold,
-                color = BrandStrong,
-              )
+              if (o.optBoolean("destinationPending")) {
+                Text(
+                  "费用待定",
+                  fontSize = 32.sp,
+                  lineHeight = 38.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = BrandStrong,
+                )
+              } else {
+                FareAmountText(
+                  money(o.optLong("fare")),
+                  color = BrandStrong,
+                  majorSizeSp = 32f,
+                )
+              }
               if (paid) {
                 Box(
                   Modifier
@@ -246,15 +255,23 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
         OutstandingPaymentNotice { openOrder(unpaidOther.text("id")) }
       // The amount gets its own full-width line so small screens and large fonts never split it; the
       // two helper buttons wrap on the line below instead of squeezing it.
-      Text(
-        if (o.optBoolean("destinationPending")) "费用待定"
-        else "¥${money(o.optLong("fare"))}",
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        fontWeight = FontWeight.Bold,
-        color = BrandStrong,
-        modifier = Modifier.fillMaxWidth(),
-      )
+      if (o.optBoolean("destinationPending")) {
+        Text(
+          "费用待定",
+          fontSize = 26.sp,
+          lineHeight = 32.sp,
+          fontWeight = FontWeight.Bold,
+          color = BrandStrong,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      } else {
+        FareAmountText(
+          money(o.optLong("fare")),
+          color = BrandStrong,
+          majorSizeSp = 26f,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
       FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Gap.S),
@@ -385,12 +402,46 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
           if (sortLow) o.rows("bids").sortedBy { it.optLong("amount") }
           else o.rows("bids").sortedByDescending { it.text("createdAt") }
         if (bids.isEmpty()) Note("暂无司机报价；保持此页即可自动获取新报价。")
+        val minBidAmount = bids.minOfOrNull { it.optLong("amount") }
         bids.forEach { b ->
-          HorizontalDivider()
-          Text(b.text("plate"), fontWeight = FontWeight.Bold, fontSize = TypeScale.Title)
-          Text("${b.text("name")} · ${b.text("vehicleModel")}", color = Muted)
-          Text("¥${money(b.optLong("amount"))}", fontSize = TypeScale.Page, fontWeight = FontWeight.Bold, color = Teal)
-          ActionButton("选择此司机", !busy) { choose = b }
+          val bidAmount = b.optLong("amount")
+          val isLowest = minBidAmount != null && bidAmount == minBidAmount
+          Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (isLowest) BrandSoft.copy(alpha = 0.45f) else SurfaceMuted,
+            border = BorderStroke(
+              if (isLowest) 1.dp else 0.5.dp,
+              if (isLowest) Teal.copy(alpha = 0.4f) else DividerTone,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PlateBadge(b.text("plate"))
+                    if (isLowest && bids.size > 1) {
+                      Box(
+                        Modifier
+                          .clip(RoundedCornerShape(6.dp))
+                          .background(BrandSoft)
+                          .padding(horizontal = 6.dp, vertical = 2.dp),
+                      ) {
+                        Text("最低价", color = BrandStrong, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                      }
+                    }
+                  }
+                  Text("${b.text("name")} · ${b.text("vehicleModel")}", color = Muted, fontSize = 13.sp)
+                }
+                FareAmountText(money(bidAmount), color = BrandStrong, majorSizeSp = 20f)
+              }
+              GradientButton("选择此司机", !busy) { choose = b }
+            }
+          }
         }
       }
     Panel("费用明细") {
@@ -398,27 +449,50 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
           Note(farePresentation.label)
-          Text(
-            if (o.optBoolean("destinationPending")) "费用待定（并非免费）" else "¥${money(o.optLong("fare"))}",
-            fontSize = 20.sp,
-            lineHeight = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = BrandStrong,
-          )
+          if (o.optBoolean("destinationPending")) {
+            Text(
+              "费用待定（并非免费）",
+              fontSize = 20.sp,
+              lineHeight = 26.sp,
+              fontWeight = FontWeight.Bold,
+              color = BrandStrong,
+            )
+          } else {
+            FareAmountText(
+              money(o.optLong("fare")),
+              color = BrandStrong,
+              majorSizeSp = 24f,
+            )
+          }
         }
-        PassengerTextButton(
-          onClick = { feeRefresh++ },
-          enabled = !busy && !feeLoading,
-          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-        ) {
-          Text("刷新明细", fontSize = TypeScale.Caption)
+        if (feeError) {
+          PassengerTextButton(
+            onClick = { feeRefresh++ },
+            enabled = !busy && !feeLoading,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+          ) {
+            Text("重试", fontSize = TypeScale.Caption)
+          }
         }
       }
       HorizontalDivider(color = DividerTone)
+      val serviceFee = fees?.takeIf { it.has("serviceFee") }?.optLong("serviceFee") ?: o.optLong("serviceFee")
+      val couponAmount = o.optLong("couponAmount")
+      val paymentFee = fees?.optLong("paymentFee") ?: 0L
+      val shownTotalFare = fees?.takeIf { it.has("fare") }?.optLong("fare") ?: o.optLong("fare")
       KV("运价费", "¥${money(o.optLong("tripFare", o.optLong("fare")))}")
-      KV("区域服务费", "¥${money(o.optLong("serviceFee"))}")
-      KV("优惠券抵扣", "−¥${money(o.optLong("couponAmount"))}${o.text("couponLabel").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}")
-      KV(if (o.optBoolean("paid")) "乘客实付" else "乘客应付", "¥${money(o.optLong("fare"))}")
+      KV("区域服务费", "¥${money(serviceFee)}")
+      if (couponAmount > 0L) {
+        KV("优惠券抵扣", "−¥${money(couponAmount)}${o.text("couponLabel").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}")
+      }
+      if (paymentFee > 0L) {
+        KV("支付手续费", "¥${money(paymentFee)}")
+      }
+      fees?.optJSONObject("fareDetail")?.let { detail -> FareDetailRows(detail) }
+      KV(
+        if (o.optBoolean("paid")) "乘客实付" else "乘客应付",
+        if (o.optBoolean("destinationPending")) "待定（目的地未补充）" else "¥${money(shownTotalFare)}",
+      )
       o.optJSONObject("cancelFee")?.let { cf ->
         KV("空车费", "¥${money(cf.optLong("amount"))} · ${if (cf.text("status") == "PAID") "已模拟支付" else "待支付"}")
       }
@@ -428,19 +502,8 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
         paymentName(o.text("paymentStatus", if (o.optBoolean("paid")) "SUCCESS" else "UNPAID")),
       )
       if (o.optLong("refundAmount") > 0) KV("模拟退款金额", "¥${money(o.optLong("refundAmount"))}")
-      fees?.let { f ->
-        HorizontalDivider(color = DividerTone)
-        KV(
-          farePresentation.detailLabel,
-          if (o.optBoolean("destinationPending")) "待定（目的地未补充）" else "¥${money(f.optLong("fare"))}",
-        )
-        f.optJSONObject("fareDetail")?.let { detail -> FareDetailRows(detail) }
-        KV("区域服务费", "¥${money(f.optLong("serviceFee"))}")
-        KV("支付手续费", "¥${money(f.optLong("paymentFee"))}")
-        Note(f.text("policyLabel", "独立体验估价"))
-      }
-      if (feeError) Note("暂未获取到最新费用明细，请刷新重试")
-      Note("体验计价 · 支付和退款均为模拟")
+      Note("${fees?.text("policyLabel", "独立体验估价").orEmpty().ifBlank { "独立体验估价" }} · 支付和退款均为模拟")
+      if (feeError) Note("暂未获取到最新费用明细，请点击重试")
       if (stage in listOf("PREPAY", "WAIT_PAY") && negotiated && o.text("negotiationStatus") != "OFFERED")
         Note("请等待司机重新报价，之后再次核对金额。")
     }
@@ -487,31 +550,43 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
           IconActionButton("以后不再匹配此司机", Icons.Default.Close, Modifier.fillMaxWidth(), tint = Muted, container = SurfaceMuted, enabled = !busy) { dialog = "block" }
       }
     if (cancellable)
-      ExpandablePanel("其他行程操作", "备注、目的地和取消说明") {
-        Note(if (o.optBoolean("paid")) "取消后云端记录模拟退款，不产生实际资金转账。" else "出发前可取消；开始行程后不允许直接取消。")
-        PassengerTextButton(
-          onClick = {
-            content = o.text("remark")
-            dialog = "remark"
-          },
-          enabled = !busy,
-        ) {
-          Text("修改用车备注")
-        }
-        if (
+      Panel("行程操作") {
+        val canEditDest =
           (stage == "AVAILABLE" && o.rows("bids").isEmpty()) ||
             (o.optBoolean("destinationPending") && stage in listOf("PICKUP", "ARRIVED"))
+        if (o.optBoolean("destinationPending") && stage in listOf("PICKUP", "ARRIVED")) {
+          ActionButton("补充目的地并确认体验估价", !busy) { dialog = "destination" }
+        }
+        Row(
+          Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+          horizontalArrangement = Arrangement.spacedBy(Gap.S),
         ) {
-          if (o.optBoolean("destinationPending")) {
-            ActionButton("补充目的地并确认体验估价", !busy) {
-              dialog = "destination"
-            }
-          } else {
-            PassengerTextButton(onClick = { dialog = "destination" }, enabled = !busy) {
-              Text("修改目的地并重新估价")
-            }
+          IconActionButton(
+            "修改用车备注",
+            Icons.Default.Edit,
+            Modifier.weight(1f).fillMaxHeight(),
+            tint = BrandStrong,
+            container = BrandSoft,
+            enabled = !busy,
+          ) {
+            content = o.text("remark")
+            dialog = "remark"
           }
-        } else Note("司机接单或报价后目的地与估价已锁定，需要变更请取消后重新下单。")
+          if (canEditDest && !o.optBoolean("destinationPending")) {
+            IconActionButton(
+              "修改目的地",
+              Icons.Default.Place,
+              Modifier.weight(1f).fillMaxHeight(),
+              tint = Indigo,
+              container = IndigoSoft,
+              enabled = !busy,
+            ) { dialog = "destination" }
+          }
+        }
+        if (!canEditDest) {
+          Note("司机接单或报价后目的地与估价已锁定，需要变更请取消后重新下单。")
+        }
+        Note(if (o.optBoolean("paid")) "取消后云端记录模拟退款，不产生实际资金转账。" else "出发前可取消；开始行程后不允许直接取消。")
       }
     if (stage == "DONE")
       Panel("评价本次行程") {
@@ -691,16 +766,21 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
       onDismissRequest = { dialog = "" },
       title = { Text("模拟支付 · 不会真实扣款") },
       text = {
+        var showSimOptions by remember(id, dialog) { mutableStateOf(false) }
         Column(
           Modifier.verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           val shownAmount = if (negotiated) shownQuote?.amount ?: 0 else shownPayment?.fare ?: 0
           if (negotiated) {
-            Text("确认第 ${shownQuote?.version} 版报价", fontWeight = FontWeight.Bold)
-            Text("${driver?.text("name").orEmpty()} · ${driver?.text("plate").orEmpty()}")
+            Text("确认第 ${shownQuote?.version} 版报价", fontWeight = FontWeight.Bold, color = Ink)
+            Text("${driver?.text("name").orEmpty()} · ${driver?.text("plate").orEmpty()}", color = Muted, fontSize = 13.sp)
           }
-          Text("本次确认金额 ¥${money(shownAmount)}", fontWeight = FontWeight.Bold)
+          FareAmountText(
+            money(shownAmount),
+            color = BrandStrong,
+            majorSizeSp = 26f,
+          )
           val quoteCurrent =
             if (negotiated) quotationMatches(shownQuote, o) else paymentMatches(shownPayment, o)
           if (!quoteCurrent)
@@ -713,31 +793,45 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
             if (negotiated) "仅确认本窗口冻结的报价版本与金额。模拟成功后开始行程；失败、处理中、取消均不会开始行程。"
             else "仅确认本窗口展示的金额。金额或版本变化后需重新核对；模拟成功不会真实扣款，也不会重复入账。"
           )
-          listOf(
-              "SUCCESS" to if (negotiated) "确认此版本金额 · 模拟支付成功" else "模拟支付成功",
-              "FAILED" to "模拟支付失败",
-              "PENDING" to "模拟处理中",
-              "CANCEL" to "取消本次支付",
-            )
-            .forEach { (v, t) ->
-              val pay = {
-                runCatching {
-                    if (negotiated) negotiatedPaymentPayload(id, requireNotNull(shownQuote), o, v)
-                    else confirmedPaymentPayload(requireNotNull(shownPayment), o, v)
-                  }
-                  .onSuccess { payload ->
-                    store.action("order.pay", payload)
-                    dialog = ""
-                  }
-                  .onFailure {
-                    store.reportError(it.message ?: "报价已变化，请重新核对")
-                    dialog = ""
-                  }
-                Unit
+          fun submitPay(outcome: String) {
+            runCatching {
+                if (negotiated) negotiatedPaymentPayload(id, requireNotNull(shownQuote), o, outcome)
+                else confirmedPaymentPayload(requireNotNull(shownPayment), o, outcome)
               }
-              if (v == "SUCCESS") GradientButton(t, !busy && quoteCurrent, onClick = pay)
-              else SecondaryButton(t, !busy && quoteCurrent, onClick = pay)
-            }
+              .onSuccess { payload ->
+                store.action("order.pay", payload)
+                dialog = ""
+              }
+              .onFailure {
+                store.reportError(it.message ?: "报价已变化，请重新核对")
+                dialog = ""
+              }
+          }
+          GradientButton(
+            if (negotiated) "确认并模拟支付 ¥${money(shownAmount)}" else "确认模拟支付 ¥${money(shownAmount)}",
+            !busy && quoteCurrent,
+            onClick = { submitPay("SUCCESS") },
+          )
+          PassengerTextButton(
+            onClick = { showSimOptions = !showSimOptions },
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+          ) {
+            Text(
+              if (showSimOptions) "收起调试项 ▴" else "开发调试：模拟其他支付结果 ▾",
+              fontSize = 12.sp,
+              color = Muted,
+            )
+          }
+          if (showSimOptions) {
+            listOf(
+                "FAILED" to "模拟支付失败",
+                "PENDING" to "模拟处理中",
+                "CANCEL" to "取消本次支付",
+              )
+              .forEach { (v, t) ->
+                SecondaryButton(t, !busy && quoteCurrent, onClick = { submitPay(v) })
+              }
+          }
         }
       },
       confirmButton = { PassengerTextButton(onClick = { dialog = "" }) { Text("关闭") } },
@@ -794,12 +888,22 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
       },
     ) {
       if (dialog == "evaluate") {
-        Text("评分：$rating 分")
-        Row {
+        val ratingLabel = when (rating) {
+          5 -> "非常满意"
+          4 -> "比较满意"
+          3 -> "一般"
+          2 -> "有待提升"
+          else -> "很不满意"
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+          Text("评分：$rating 分", fontWeight = FontWeight.Bold, color = Ink)
+          Text(ratingLabel, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Amber)
+        }
+        Row(Modifier.fillMaxWidth()) {
           (1..5).forEach { n ->
             PassengerTextButton(
               onClick = { rating = n },
-              contentPadding = PaddingValues(5.dp),
+              contentPadding = PaddingValues(4.dp),
               modifier =
                 Modifier.weight(1f).clearAndSetSemantics {
                   contentDescription = "$n 分"
@@ -811,8 +915,32 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
                   }
                 },
             ) {
-              Text(if (n <= rating) "★" else "☆", fontSize = 24.sp)
+              Text(
+                if (n <= rating) "★" else "☆",
+                fontSize = 34.sp,
+                color = if (n <= rating) Amber else DisabledText,
+              )
             }
+          }
+        }
+        val evalTags = listOf("车内整洁", "驾驶平稳", "路线熟悉", "服务热情", "准时到达", "礼貌沟通")
+        val selectedTags = content.split("，").map { it.trim() }.filter { it.isNotEmpty() }
+        FlowRow(
+          Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          evalTags.forEach { tag ->
+            val picked = tag in selectedTags
+            PassengerChoiceChip(
+              label = tag,
+              selected = picked,
+              onClick = {
+                val parts = content.split("，").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+                if (picked) parts.remove(tag) else parts.add(tag)
+                content = parts.joinToString("，").take(1000)
+              },
+            )
           }
         }
       } else if (dialog == "cancel") {

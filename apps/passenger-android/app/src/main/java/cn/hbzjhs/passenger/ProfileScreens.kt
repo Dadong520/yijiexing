@@ -124,14 +124,31 @@ fun ProfileScreen(
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(Color.White.copy(alpha = 0.14f))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("可用卡券 $unusedCoupons 张", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
-            Text("·", color = Color.White.copy(alpha = 0.6f), fontSize = TypeScale.Caption)
-            Text("积分 $pointsBalance 分", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+              Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = 0.16f))
+                .clickable(role = Role.Button) { navigate("coupons") }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text("可用卡券 $unusedCoupons 张 ›", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
+            }
+            Row(
+              Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = 0.16f))
+                .clickable(role = Role.Button) { navigate("points") }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text("积分 $pointsBalance 分 ›", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
+            }
           }
           CarIllustration(Modifier.size(width = 58.dp, height = 30.dp), body = Color.White)
         }
@@ -195,6 +212,16 @@ fun ProfileScreen(
       MenuRow("定位权限", Icons.Default.LocationOn, "查看授权与定位状态，开启系统定位") { permissions() }
       HorizontalDivider(color = DividerTone, thickness = 0.8.dp)
       MenuRow("连接状态", Icons.Default.Settings, "网络异常时重试") { settings() }
+      HorizontalDivider(color = DividerTone, thickness = 0.8.dp)
+      MenuRow(
+        "检查应用更新",
+        Icons.Default.Refresh,
+        PassengerUpdateRequests.status.ifBlank { "当前版本 ${BuildConfig.VERSION_NAME}" },
+      ) {
+        val inActiveTrip = state.rows("orders").any { it.text("stage") in setOf("PICKUP", "ARRIVED", "TRIP") }
+        if (inActiveTrip) PassengerUpdateRequests.status = "行程进行中，请行程结束后检查更新"
+        else PassengerUpdateRequests.request()
+      }
       Note("体验版 ${BuildConfig.VERSION_NAME} · 与司机端共用订单；支付、退款与发票均为模拟，不产生真实资金或凭证。")
       Note("定位需设备授权；地点搜索与逆地理依赖可用服务，导航通过外部地图应用打开。短信、电话中继及实时人工客服尚未接入；投诉支持后台查看和回复。")
     }

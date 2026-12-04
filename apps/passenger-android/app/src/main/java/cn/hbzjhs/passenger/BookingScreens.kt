@@ -113,6 +113,8 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
     editor = next
   }
   var showOptions by rememberSaveable { mutableStateOf(false) }
+  var showReservePicker by rememberSaveable { mutableStateOf(false) }
+  PassengerModalSlot(showReservePicker)
   var submitting by remember { mutableStateOf(false) }
   val riderIds = state.rows("riders").map { it.text("id") }.toSet()
   var contactId by rememberSaveable { mutableStateOf(PassengerDefaults.draftSelection("", false, PassengerDefaults.id(state, "RIDER"), riderIds)) }
@@ -315,7 +317,7 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
             }
             GradientButton(
               "立即用车 · ${kindName(kind)}",
-              !busy && !submitting && !returnShield.active,
+              !busy && !submitting,
               modifier = Modifier.weight(1.35f),
             ) {
               if (!returnShield.allows()) return@GradientButton
@@ -326,7 +328,7 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
           Box(Modifier.padding(horizontal = Gap.L, vertical = Gap.M)) {
             ActionButton(
               if (cancelDebt != null) "先结清待付空车费" else if (active != null) "查看当前行程" else if (enabledKinds.isEmpty()) "当前地区暂无开放叫车" else "立即用车 · ${kindName(kind)}",
-              !busy && !submitting && (cancelDebt != null || active != null || enabledKinds.isNotEmpty()) && !returnShield.active,
+              !busy && !submitting && (cancelDebt != null || active != null || enabledKinds.isNotEmpty()),
             ) {
               // Checked against the clock at tap time: a second tap from the place page just closed is ignored.
               if (!returnShield.allows()) return@ActionButton
@@ -393,6 +395,39 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
               listOf("STANDARD" to "即刻出发", "RESERVED" to "预约叫车", "BID" to "司机竞价").filter { it.first in enabledKinds },
               kind,
             ) { kind = it }
+          if (kind == "RESERVED") {
+            Surface(
+              onClick = { showReservePicker = true },
+              shape = RoundedCornerShape(14.dp),
+              color = BrandSoft,
+              border = BorderStroke(1.dp, Teal.copy(alpha = 0.3f)),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                Icon(Icons.Default.DateRange, contentDescription = null, tint = Teal, modifier = Modifier.size(20.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  Text("预约出发时间", fontSize = 12.sp, color = BrandStrong, fontWeight = FontWeight.Medium)
+                  Text(date.replace('T', ' '), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+                }
+                Surface(
+                  shape = RoundedCornerShape(999.dp),
+                  color = Color.White,
+                ) {
+                  Text(
+                    "修改 ▸",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BrandStrong,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                  )
+                }
+              }
+            }
+          }
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("您要去哪儿？", fontWeight = FontWeight.Bold, fontSize = TypeScale.Page, lineHeight = 28.sp, color = Ink, modifier = Modifier.weight(1f))
             // Only a complete route can be swapped; icon button keeps the header clean while keeping a 48dp touch area.
@@ -503,11 +538,77 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
           preview?.let { BookingPricePreview(state, it, couponChoice, { couponChoice = it }, !busy && !returnShield.active) }
           if (enabledKinds.isEmpty()) Note("当前服务地区暂无开放的叫车类型，历史行程仍可查看。")
           Note(
-            (if (kind == "BID") "下单后等待司机报价，选定司机后模拟预付。"
-            else "下单后生成体验估价，行程结束后模拟支付。") +
-              if (kind == "RESERVED") "\n预约出发：${date.replace('T', ' ')}" else ""
+            if (kind == "BID") "下单后等待司机报价，选定司机后模拟预付。"
+            else "下单后生成体验估价，行程结束后模拟支付。"
           )
-          MenuRow("更多行程设置", Icons.Default.Settings, "${if(contactId.isBlank()) "本人乘车" else "已选择乘车人"} · 备注${if(remark.isBlank()) "未填写" else "已填写"}${if (kind == "RESERVED") " · 预约时间" else ""}") { showOptions = true }
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+              onClick = { showOptions = true },
+              shape = RoundedCornerShape(12.dp),
+              color = if (contactId.isNotBlank()) BrandSoft else Color.White,
+              border = BorderStroke(1.dp, if (contactId.isNotBlank()) Teal.copy(alpha = 0.4f) else DividerTone),
+              modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+            ) {
+              Row(
+                Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+              ) {
+                Icon(Icons.Default.Person, contentDescription = null, tint = if (contactId.isNotBlank()) BrandStrong else IconTone, modifier = Modifier.size(16.dp))
+                Text(
+                  if (contactId.isBlank()) "本人乘车" else "已选代叫",
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Medium,
+                  color = if (contactId.isNotBlank()) BrandStrong else Ink,
+                  maxLines = 1,
+                )
+              }
+            }
+            Surface(
+              onClick = { showOptions = true },
+              shape = RoundedCornerShape(12.dp),
+              color = if (remark.isNotBlank()) BrandSoft else Color.White,
+              border = BorderStroke(1.dp, if (remark.isNotBlank()) Teal.copy(alpha = 0.4f) else DividerTone),
+              modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+            ) {
+              Row(
+                Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+              ) {
+                Icon(Icons.Default.Edit, contentDescription = null, tint = if (remark.isNotBlank()) BrandStrong else IconTone, modifier = Modifier.size(16.dp))
+                Text(
+                  if (remark.isBlank()) "添加备注" else "已填备注",
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Medium,
+                  color = if (remark.isNotBlank()) BrandStrong else Ink,
+                  maxLines = 1,
+                )
+              }
+            }
+            Surface(
+              onClick = onNegotiation,
+              shape = RoundedCornerShape(12.dp),
+              color = Color.White,
+              border = BorderStroke(1.dp, DividerTone),
+              modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+            ) {
+              Row(
+                Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+              ) {
+                Icon(Icons.Default.Share, contentDescription = null, tint = IconTone, modifier = Modifier.size(16.dp))
+                Text(
+                  "线下配对",
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Medium,
+                  color = Ink,
+                  maxLines = 1,
+                )
+              }
+            }
+          }
           Spacer(Modifier.height(4.dp))
         }
   }
@@ -584,6 +685,80 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
                 }
             }
   }
+  if (showReservePicker) {
+    val current = runCatching { LocalDateTime.parse(date) }.getOrDefault(LocalDateTime.now().plusHours(1))
+    val base = LocalDateTime.now().withSecond(0).withNano(0)
+    val presets = listOf(
+      "30分钟后" to base.plusMinutes(30),
+      "1小时后" to base.plusHours(1),
+      "2小时后" to base.plusHours(2),
+      "明早 08:00" to base.toLocalDate().plusDays(1).atTime(8, 0),
+    )
+    PassengerDialog(
+      onDismissRequest = { showReservePicker = false },
+      title = { Text("选择预约出发时间", fontWeight = FontWeight.Bold, color = Ink) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Note("当前已选：${date.replace('T', ' ')}")
+          presets.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              pair.forEach { (label, dt) ->
+                val iso = dt.withSecond(0).withNano(0).toString()
+                val isSelected = date == iso
+                Surface(
+                  onClick = {
+                    date = iso
+                    showReservePicker = false
+                  },
+                  shape = RoundedCornerShape(10.dp),
+                  color = if (isSelected) BrandSoft else SurfaceMuted,
+                  border = BorderStroke(1.dp, if (isSelected) Teal else Line),
+                  modifier = Modifier.weight(1f),
+                ) {
+                  Column(
+                    Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                  ) {
+                    Text(
+                      label,
+                      fontSize = 14.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = if (isSelected) BrandStrong else Ink,
+                    )
+                    Text(
+                      iso.substring(5, 16).replace('T', ' '),
+                      fontSize = 11.sp,
+                      color = Muted,
+                      modifier = Modifier.padding(top = 2.dp),
+                    )
+                  }
+                }
+              }
+            }
+          }
+          SecondaryButton("自选日期与时间", icon = Icons.Default.DateRange) {
+            showReservePicker = false
+            DatePickerDialog(
+              context,
+              { _, y, m, d ->
+                TimePickerDialog(
+                  context,
+                  { _, h, min -> date = LocalDateTime.of(y, m + 1, d, h, min).toString() },
+                  current.hour,
+                  current.minute,
+                  true,
+                ).show()
+              },
+              current.year,
+              current.monthValue - 1,
+              current.dayOfMonth,
+            ).show()
+          }
+        }
+      },
+      confirmButton = { PassengerTextButton(onClick = { showReservePicker = false }) { Text("关闭") } },
+    )
+  }
   // Keyed by target so every opening starts with an empty query and no selection.
   if (editor.isNotBlank()) key(editor) {
     val target = editor
@@ -595,7 +770,7 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
     fun leave() = openEditor(if (stopSlot > 0) "destination" else "")
     val back = { leave() }
     val stopsEditor: (@Composable ColumnScope.() -> Unit)? =
-      if (target == "destination" && (stops.isNotEmpty() || nextSlot != null)) {
+      if (target == "destination" && stops.isNotEmpty()) {
         {
           RouteStopsEditor(
             origin = origin,
@@ -1098,22 +1273,16 @@ fun AddressDialog(
               }
             }) else null,
           )
-          if (onAddStop != null || routeStops != null) {
+          if (onAddStop != null) {
             PassengerTextButton(
               onClick = {
                 if (!session.committed && interactionAllowed()) {
-                  if (onAddStop != null) {
-                    cancelSearch()
-                    onAddStop()
-                  } else {
-                    focusManager.clearFocus()
-                    keyboard?.hide()
-                    showMap = true
-                  }
+                  cancelSearch()
+                  onAddStop()
                 }
               },
               enabled = shield?.active != true,
-            ) { Text(if (onAddStop != null) "+ 途经点" else "途经点") }
+            ) { Text("+ 途经点") }
           }
         }
       }
@@ -1427,9 +1596,10 @@ fun OrdersScreen(orders: List<JSONObject>, open: (String) -> Unit) {
     filtered.forEach { o ->
       Surface(
         onClick = { open(o.text("id")) },
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, DividerTone),
+        shadowElevation = 2.dp,
+        border = BorderStroke(0.5.dp, CardBorderSubtle),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(Modifier.padding(horizontal = Gap.L, vertical = Gap.M), verticalArrangement = Arrangement.spacedBy(Gap.S)) {
@@ -1438,12 +1608,22 @@ fun OrdersScreen(orders: List<JSONObject>, open: (String) -> Unit) {
             Text(stageName(o.text("stage")), color = if (o.text("stage") == "CANCELLED") Muted else BrandStrong, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
           }
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-              Text(o.text("origin"), color = Ink, fontWeight = FontWeight.Medium, fontSize = TypeScale.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              Text("到 ${o.text("destination")}", color = Ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Teal))
+                Text(o.text("origin"), color = Ink, fontWeight = FontWeight.Medium, fontSize = TypeScale.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              }
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Amber))
+                Text(o.text("destination"), color = Ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              }
               Note(formatTime(o.text("createdAt")) + if (o.text("scheduledAt").isNotBlank()) " · 预约 ${formatTime(o.text("scheduledAt"))}" else "")
             }
-            Text(if(o.optBoolean("destinationPending")) "待定" else "¥${money(o.optLong("fare"))}", fontWeight = FontWeight.Bold, color = Ink)
+            if (o.optBoolean("destinationPending")) {
+              Text("待定", fontWeight = FontWeight.Bold, color = Muted)
+            } else {
+              FareAmountText(money(o.optLong("fare")), color = Ink, majorSizeSp = 18f)
+            }
           }
         }
       }

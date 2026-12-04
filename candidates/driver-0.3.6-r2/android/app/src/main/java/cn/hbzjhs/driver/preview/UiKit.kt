@@ -378,8 +378,8 @@ object DriverButtonSize {
     val Corner = 14.dp
 }
 
-private val PrimaryBrush get() = Brush.linearGradient(if (DriverAppearance.isNight) listOf(Color(0xFF174A45), Color(0xFF123A38), Color(0xFF0D302D)) else listOf(GreenVibrant, Green, GreenStrong))
-private val GrabOrangeBrush get() = Brush.linearGradient(if (DriverAppearance.isNight) listOf(Color(0xFF7C3D12), Color(0xFF803616), Color(0xFF652D17)) else listOf(Color(0xFFFB923C), AccentOrange, AccentDeep))
+private val PrimaryBrush get() = Brush.linearGradient(if (DriverAppearance.isNight) listOf(Color(0xFF0D9488), Color(0xFF0F766E), Color(0xFF115E59)) else listOf(GreenVibrant, Green, GreenStrong))
+private val GrabOrangeBrush get() = Brush.linearGradient(if (DriverAppearance.isNight) listOf(Color(0xFFEA580C), Color(0xFFC2410C), Color(0xFF9A3412)) else listOf(Color(0xFFFB923C), AccentOrange, AccentDeep))
 
 @Composable
 fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
@@ -814,7 +814,7 @@ fun OrderCard(
         RouteStops(order, compact = true)
         if (order.kind == OrderKind.RESERVED)
             Text("计划用车 ${order.scheduledTimeText}", color = Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
-        Spacer(Modifier.height(6.dp))
+        HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -850,7 +850,7 @@ fun OrderCard(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(if (competitionProgress != null) AccentSoft else SurfaceMuted)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
