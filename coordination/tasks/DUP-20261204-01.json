@@ -1,0 +1,41 @@
+{
+  "id": "DUP-20261204-01",
+  "owner": "coordinator",
+  "reviewer": "coordinator",
+  "deploy_owner": "coordinator",
+  "goal": "修复司机版本更新首次连接失败后静默漏提示，补手动入口及体验发布",
+  "baseSha": "e784657c2a46f715ccb6f00d178959dd56315119",
+  "sourceRoot": "/Users/dongge/.codex/tmp/yijiexing-driver-update-20261204",
+  "branch": "codex/driver-update-retry-20261204",
+  "allow_paths": [
+    "candidates/driver-0.3.6-r2/android/**",
+    "coordination/**",
+    "README.md"
+  ],
+  "checks": [
+    "安全时段自动查新，失败有限重试，回前台可重查",
+    "手动入口、明确网络错误或已经最新状态",
+    "听单或执行订单时无模态干扰",
+    "验收公开APK、更新清单及旧版提示"
+  ],
+  "status": "COMPLETE",
+  "acceptance": "PASS",
+  "tests": [
+    "独立复核更新触发和安装路径",
+    "司机 164 项单测、构建及原签名通过",
+    "旧版漏报复现、新版失败重试、回前台检查，手动反馈，走系统安装设置和覆盖安装",
+    "公网双包完整回读，旧 33 实测自动提示 34"
+  ],
+  "evidence": [
+    {
+      "path": "coordination/evidence/DUP-20261204-01/release/RELEASE-RECEIPT.json",
+      "sha256": "16cf7bf6534cd673ea7f4924b66ec48ed125699ef4a3a6db1add180de26f4475"
+    }
+  ],
+  "updatedAt": "2026-12-04T23:23:33.807558+08:00",
+  "nextAction": "等待新版体验反馈。",
+  "candidateSha": "3bae64365fcaedba4145e3cb2986b5c01d091e32",
+  "productPr": 72,
+  "publicationComplete": true,
+  "mergeSha": "588654bae8e4f94b041826dd48931b57133a5f62"
+}

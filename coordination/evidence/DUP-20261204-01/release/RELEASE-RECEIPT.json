@@ -1,0 +1,97 @@
+{
+  "task": "DUP-20261204-01",
+  "status": "COMPLETE",
+  "acceptance": "PASS",
+  "checkedAt": "2026-12-04T23:23:33.807558+08:00",
+  "sourceSha": "3bae64365fcaedba4145e3cb2986b5c01d091e32",
+  "productMergeSha": "588654bae8e4f94b041826dd48931b57133a5f62",
+  "productPr": 72,
+  "projectGateUrl": "https://github.com/Dadong520/yijiexing/actions/runs/47363153006/job/145145777267",
+  "driverTest": {
+    "tests": 164,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "checks": {
+    "oldBehavior": "Fixtures reproduced an initial 503 followed by recovery without a new check.",
+    "retry": "Foreground API and UI verified one retry after a transient 503 and actionable feedback after repeated failure.",
+    "manual": "Current version and retry path verified on app. Driving/listening gates covered by tests.",
+    "installation": "Actual original-signed driver 33 installed from isolated app download through Android settings and installer.",
+    "exactSignedApkInstalledInFixture": true,
+    "publicUpgrade": "Original signed driver 33 detected public 34 and began its download. Device-side public transfer was too slow to finish; signed full public APK independently verified and app installer separately tested on the isolated fixture."
+  },
+  "cloud": {
+    "servicesUnchanged": true,
+    "snapshotUnchangedBetweenCaptures": false,
+    "beforeSnapshot": {
+      "generation": "1796397096234402",
+      "size": 18612224,
+      "md5_hash": "yx/hXHRIRtwLuV0mKaknXQ=="
+    },
+    "afterSnapshot": {
+      "generation": "1796397147374922",
+      "size": 18612224,
+      "md5_hash": "biHYPzlxVcJLs3fYHtkKCA=="
+    }
+  },
+  "releaseManifest": {
+    "passenger": {
+      "versionCode": 30,
+      "versionName": "1.1.28-experience",
+      "downloadPath": "/download-passenger.apk",
+      "sha256": "9aedd862b50158980bb51c689b92d1796f2797d631341d506921bfe95f06faea",
+      "bytes": 42685585,
+      "notes": "优化目的地搜索，支持边输入边直接点选，键盘上方展示匹配地址",
+      "forceUpdate": false
+    },
+    "driver": {
+      "versionCode": 34,
+      "versionName": "0.3.31-cloud",
+      "downloadPath": "/download.apk",
+      "sha256": "d4249c628be22574b371bb28e008beeb800a85419caddf254a88893a8dc56fa0",
+      "bytes": 115538970,
+      "notes": "修复司机端漏报版本；新增手动检查更新和检查结果提示。",
+      "forceUpdate": false
+    }
+  },
+  "httpsReadback": {
+    "manifest": {
+      "http": 200,
+      "cacheControl": "no-store",
+      "url": "https://yijiexing-demo.hbzjhs.xyz/download-manifest.json"
+    },
+    "healthHttp": 200,
+    "adminHttp": 200,
+    "downloads": {
+      "passenger": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download-passenger.apk",
+        "http": 200,
+        "bytes": 42685585,
+        "sha256": "9aedd862b50158980bb51c689b92d1796f2797d631341d506921bfe95f06faea",
+        "versionCode": 30,
+        "fullDownload": true
+      },
+      "driver": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download.apk",
+        "http": 200,
+        "bytes": 115538970,
+        "sha256": "d4249c628be22574b371bb28e008beeb800a85419caddf254a88893a8dc56fa0",
+        "versionCode": 34,
+        "fullDownload": true
+      }
+    }
+  },
+  "distribution": {
+    "oldDriverGeneration": "1796379807693472",
+    "driverGeneration": "1796397620285868",
+    "passengerGeneration": "1796374782462699",
+    "oldManifestGeneration": "1796379819202342",
+    "manifestGeneration": "1796397633906072",
+    "archives": {
+      "driver": "1796397596346282",
+      "manifest": "1796397604581090"
+    }
+  },
+  "publicProofBuildId": "4a1ce00c-1869-4184-995b-b65db0ce600b"
+}
