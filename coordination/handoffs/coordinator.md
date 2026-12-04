@@ -1,7 +1,6 @@
-# 宜捷行：PR #63 UI v2 与应用内更新
-协议2026-10-26-v3。唯一协调/发布 root 01a17cc7-e0a2-7791-bf1d-4611c09bab22，context UNKNOWN。
+# coordinator：乘客30和演示证件更新已上线
 
-UIV-20261204-01，产品候选 a92a2ccfb8cea4abb71b8c689c334db2fe3c6247，状态 COMPLETE。发布及公开回读完成，等待体验反馈。
-工作树 /Users/dongge/.codex/tmp/yijiexing-ui2-20261204。乘客29／司机31，沿用原包名与签名。
-合并 5ba4bbd4cf71df2d0e35ce29f438aa101744c1fd。公开 GET 清单与两端 APK 完整字节读回 PASS；后台和 API 已发布、配置与 IAM 保留、业务快照未写。以后 Android 发版同步更新清单。
-证据 coordination/evidence/UIV-20261204-01/release/。
+唯一协调会话 01a17cc7-e0a2-7791-bf1d-4611c09bab22，协议2026-10-26-v3，context UNKNOWN。
+UXP-20261204-01，PR66，source 94a9a4120fc844e7649a84330692eb99a38dbcf5；merge 87f75c1fc827fb08c2f8ae3c234b36663e3c3dac。
+正式体验乘客29检测到30并开始下载，公开完整文件及散列通过。司机31 APK 保持。体验3名司机9项证件延长3个月，单人演示试用刷新且计数保留。线上快照回读和3/3上线校验 PASS。
+回执 coordination/evidence/UXP-20261204-01/release/RELEASE-RECEIPT.json。等待用户体验反馈。
