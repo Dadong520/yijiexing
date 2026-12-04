@@ -71,6 +71,7 @@ fun LocalLogin(store: ConnectedStore) {
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            DriverAppearanceControl()
             CoreTextButton(
                 onClick = { connectionDialog = true }
             ) {
@@ -309,7 +310,7 @@ fun ConnectedHome(
     }
     val available = if (selectedKind == null) allAvailable else allAvailable.filter { it.kind == selectedKind }
 
-    var nightCockpit by rememberSaveable { mutableStateOf(false) }
+    val nightCockpit = DriverAppearance.isNight
     val bgCanvas = if (nightCockpit) CockpitCanvas else Page
     val headerBg = if (nightCockpit) CockpitSurface else Color.White
     val primaryInk = if (nightCockpit) CockpitInk else Ink
@@ -367,21 +368,7 @@ fun ConnectedHome(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (nightCockpit) CockpitElevated else SurfaceMuted)
-                                .border(1.dp, if (nightCockpit) CockpitBorder else Line, RoundedCornerShape(999.dp))
-                                .clickable(role = Role.Button) { nightCockpit = !nightCockpit }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                        ) {
-                            Text(
-                                if (nightCockpit) "日间" else "夜间",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (nightCockpit) CockpitAccent else Ink,
-                            )
-                        }
+                        DriverAppearanceControl()
                         Pill(if (online) "在线" else "离线", if (online) Green else Orange)
                         IconButton(
                             onClick = { navigate("notifications") },
@@ -676,7 +663,7 @@ fun ConnectedProfile(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(Green, GreenStrong)))
+                        .background(Brush.linearGradient(listOf(displayColor(0xFF00897B, 0xFF174A45), displayColor(0xFF00695C, 0xFF0D302D))))
                         .drawBehind {
                             drawCircle(Color.White.copy(alpha = 0.08f), radius = size.height * 0.85f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, 0f))
                             drawCircle(Color.White.copy(alpha = 0.05f), radius = size.height * 0.5f, center = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height))
@@ -685,7 +672,7 @@ fun ConnectedProfile(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)),
+                        Modifier.size(52.dp).clip(CircleShape).background(SurfaceColor.copy(alpha = 0.92f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(name.take(1), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GreenStrong)
@@ -817,7 +804,7 @@ fun ConnectedProfile(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.75f)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(SurfaceColor.copy(alpha = 0.75f)), contentAlignment = Alignment.Center) {
                             Glyph("scan", if (canNeg) Indigo else DisabledText, Modifier.size(17.dp))
                         }
                         Column {
@@ -836,7 +823,7 @@ fun ConnectedProfile(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.75f)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(SurfaceColor.copy(alpha = 0.75f)), contentAlignment = Alignment.Center) {
                             Glyph("chart", if (canHeat) Sky else DisabledText, Modifier.size(17.dp))
                         }
                         Column {
@@ -920,7 +907,7 @@ fun ConnectedProfile(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, Danger.copy(alpha = 0.35f)),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Danger),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceColor, contentColor = Danger),
             ) {
                 Text("退出登录", fontSize = DriverType.Body, fontWeight = FontWeight.Medium)
             }
@@ -1171,7 +1158,7 @@ fun ConnectedTrip(
     }
     // 一排紧凑操作栏：有导航时展示紧凑导航按钮，取消订单与主操作（到达上车点等）并排同列；联系乘客独立悬浮展示。
     val tripActions: @Composable () -> Unit = {
-        Surface(color = Color.White, border = BorderStroke(1.dp, Hairline)) {
+        Surface(color = SurfaceColor, border = BorderStroke(1.dp, Hairline)) {
             Column(Modifier.padding(horizontal = Gap.L, vertical = Gap.M)) {
                 val navLeg = (NavigationSessionRules.legFor(order) as? LegDecision.Go)?.leg
                 val showNavBtn = !navigating && NavigationSessionRules.navigable(order)
@@ -1276,7 +1263,7 @@ fun ConnectedTrip(
         Column(Modifier.fillMaxSize()) {
             if (!chromeHidden)
                 Row(
-                    Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 8.dp),
+                    Modifier.fillMaxWidth().background(SurfaceColor).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f).padding(start = 8.dp))
@@ -1500,7 +1487,7 @@ fun ConnectedBid(
             }
             item { Text("报价提交后不可修改。乘客选择及支付结果由服务端同步。", fontSize = 13.sp, color = Muted) }
         }
-        Surface(color = Color.White) {
+        Surface(color = SurfaceColor) {
             Column(Modifier.padding(18.dp)) {
                 fieldError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, fontSize = 15.sp)
@@ -1661,7 +1648,7 @@ fun ConnectedNegotiation(store: ConnectedStore, onBack: () -> Unit, onSuccess: (
                 }
             }
         }
-        Surface(color = Color.White) {
+        Surface(color = SurfaceColor) {
             Column(Modifier.padding(18.dp)) {
                 formError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, fontSize = 15.sp)
@@ -1844,6 +1831,7 @@ fun ConnectedSettings(
             contentPadding = PaddingValues(horizontal = Gap.L, vertical = Gap.M),
             verticalArrangement = Arrangement.spacedBy(Gap.M),
         ) {
+            item { SheetCard { DriverAppearanceControl(); Text("显示偏好保存在本机，适用于所有页面与地图。", color = Muted) } }
             item {
                 SheetCard {
                     Text("接单偏好", fontSize = DriverType.Title, fontWeight = FontWeight.Bold, color = Ink)
@@ -2277,8 +2265,14 @@ fun ConnectedNotifications(store: ConnectedStore, onBack: () -> Unit, navigate: 
                         modifier = Modifier.padding(top = 9.dp),
                     )
                     val orderId = row.optString("orderId")
-                    if (orderId.isNotBlank())
+                    val memberOrderId = row.optString("memberOrderId")
+                    if (memberOrderId.isNotBlank()) {
+                        CoreTextButton(onClick = { navigate(mRoute("payment", order = memberOrderId)) }) {
+                            Text("支付下一期费用")
+                        }
+                    } else if (orderId.isNotBlank()) {
                         CoreTextButton(onClick = { navigate("detail:$orderId") }) { Text("查看订单") }
+                    }
                 }
             }
         }

@@ -54,15 +54,19 @@ internal fun ColumnScope.MembershipCheckoutScreen(
     var activePage by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { activePage = false } }
     var failure by remember { mutableStateOf<String?>(null) }
-    var idempotencyKey by
-        rememberSaveable(cityId, selected, catalog.mText("version"), method, autoRenew) {
-            mutableStateOf(UUID.randomUUID().toString())
-        }
     val level = mLevel(catalog, selected)
     val existing = catalog.optJSONObject("subscription")
     val hasActive = existing != null && existing.mText("status", "ACTIVE") == "ACTIVE"
-    val canBuy =
-        level?.optBoolean("saleEnabled") == true && level.mLong("price") != null && !hasActive
+    val quote = catalog.optJSONObject("subscriptionChangeQuotes")?.optJSONObject(selected)
+    val changeType = quote?.mText("changeType", "")
+    val amount = if (hasActive) quote?.mLong("amount") else level?.mLong("price")
+    val scheduled = mObjects(catalog.optJSONArray("pendingChanges"))
+        .firstOrNull { it.mText("city") == cityId }
+    val canBuy = level?.optBoolean("saleEnabled") == true && amount != null
+    val subscriptionId = existing?.mText("id", "")
+    val idempotencyKey = rememberSaveable(
+        cityId, selected, catalog.mText("version"), method, autoRenew, subscriptionId, amount,
+    ) { UUID.randomUUID().toString() }
     LazyColumn(
         Modifier.weight(1f),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -71,15 +75,15 @@ internal fun ColumnScope.MembershipCheckoutScreen(
         item {
             MembershipNotice(
                 "下单地区：${city.mText("name")}",
-                "请核对会员等级与年度应付金额，权益适用于所选城市。配置详情可在页面下方查看。",
+                "请核对所选等级与应付金额，权益适用于所选城市。",
             )
         }
         if (hasActive)
             item {
                 MembershipNotice(
                     "该城市已有在期会员",
-                    "${existing!!.mText("levelName")} 有效期至 ${mDate(existing.mText("endAt", ""))}。提前续费、升级及剩余期折算尚未开放；在期成交权益保留。",
-                    true,
+                    "${existing!!.mText("levelName")} 有效期至 ${mDate(existing.mText("endAt", ""), true)}。" +
+                        if (scheduled == null) "请选择要变更的等级。" else "已有预约降级，可在我的订阅查看。",
                 )
                 DriverTextButton(onClick = { navigate(mRoute("subscriptions")) }) { Text("管理已有订阅") }
             }
@@ -90,7 +94,7 @@ internal fun ColumnScope.MembershipCheckoutScreen(
             val chosen = mLevelId(plan) == selected
             Surface(
                 shape = RoundedCornerShape(17.dp),
-                color = if (chosen) Pale else Color.White,
+                color = if (chosen) Pale else SurfaceColor,
                 border =
                     androidx.compose.foundation.BorderStroke(
                         if (chosen) 1.5.dp else 1.dp,
@@ -132,8 +136,8 @@ internal fun ColumnScope.MembershipCheckoutScreen(
                 }
             }
         }
-        item { SectionTitle("套餐周期") }
-        item {
+        if (!hasActive) item { SectionTitle("套餐周期") }
+        if (!hasActive) item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Surface(
                     shape = RoundedCornerShape(13.dp),
@@ -166,7 +170,7 @@ internal fun ColumnScope.MembershipCheckoutScreen(
                 }
             }
         }
-        item {
+        if (!hasActive) item {
             SheetCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -189,20 +193,33 @@ internal fun ColumnScope.MembershipCheckoutScreen(
         }
         item {
             SheetCard {
-                DetailRow("${level?.mText("name") ?: "会员"}年度售价", mMoney(level?.mLong("price")))
-                DetailRow("优惠与升级折算", "未自动使用")
-                Text(
-                    "首年价、优惠资格及升级剩余期折算待业务确认，当前按所选城市年度售价下单。",
-                    color = Muted,
-                    fontSize = 15.sp,
-                    lineHeight = 24.sp,
-                )
-                HorizontalDivider(color = Line, modifier = Modifier.padding(top = 12.dp))
-                DetailRow("服务端报价", mMoney(level?.mLong("price")), Green)
+                when (changeType) {
+                    "UPGRADE" -> {
+                        DetailRow("剩余有效期差价", mMoney(amount), Green)
+                        DetailRow("原到期时间", mDate(quote.mText("endAt", ""), true))
+                        Text("支付成功后立即升级，到期时间不变。", color = Muted, fontSize = 15.sp)
+                    }
+                    "DOWNGRADE" -> {
+                        DetailRow("下一期年费", mMoney(amount), Green)
+                        DetailRow("预计生效时间", mDate(quote.mText("startAt", ""), true))
+                        Text(
+                            "当前权益保留至到期，已支付费用不退。到期前7天提醒支付，支付成功后到期自动切换；逾期未支付，订阅到期注销。",
+                            color = Muted,
+                            fontSize = 15.sp,
+                            lineHeight = 24.sp,
+                        )
+                    }
+                    else -> if (!hasActive) {
+                        DetailRow("服务端年度报价", mMoney(amount), Green)
+                        Text("未使用首年优惠。", color = Muted, fontSize = 15.sp)
+                    } else {
+                        Text("请选择可变更的等级。", color = Muted, fontSize = 15.sp)
+                    }
+                }
             }
         }
-        item { SectionTitle("支付方式") }
-        item {
+        if (changeType != "DOWNGRADE") item { SectionTitle("支付方式") }
+        if (changeType != "DOWNGRADE") item {
             SheetCard {
                 listOf("WECHAT" to "微信支付", "ALIPAY" to "支付宝").forEachIndexed { index, (id, title) ->
                     if (index > 0) HorizontalDivider(color = Line)
@@ -278,10 +295,21 @@ internal fun ColumnScope.MembershipCheckoutScreen(
         item { MembershipVersionCard(catalog) }
     }
     MembershipFooter(
-        level?.mLong("price"),
-        if (submitting) "提交中…"
-        else if (hasActive) "当前已有在期会员" else if (!canBuy) "本城市暂未开放" else "立即支付",
+        amount,
+        when {
+            submitting -> "提交中…"
+            changeType == "DOWNGRADE" -> "预约降级"
+            changeType == "UPGRADE" -> "支付升级差价"
+            hasActive -> "请选择可变更的等级"
+            !canBuy -> "本城市暂未开放"
+            else -> "立即支付"
+        },
         canBuy && !submitting,
+        amountLabel = when (changeType) {
+            "UPGRADE" -> "应付差价"
+            "DOWNGRADE" -> "下一期应付"
+            else -> "年度应付"
+        },
     ) {
         if (!agreed) {
             failure = "请先阅读并勾选会员服务协议。"
@@ -298,6 +326,11 @@ internal fun ColumnScope.MembershipCheckoutScreen(
                     .put("autoRenew", autoRenew)
                     .put("paymentMethod", method)
                     .put("idempotencyKey", idempotencyKey)
+            if (changeType != null) {
+                body.put("changeType", changeType)
+                    .put("previousSubscriptionId", subscriptionId)
+                    .put("quotedAmount", amount)
+            }
             store.perform(
                 "benefits.orders",
                 body,
@@ -309,7 +342,10 @@ internal fun ColumnScope.MembershipCheckoutScreen(
                 submitting = false
                 val order = mResult(raw).optJSONObject("order")
                 if (order == null || order.mText("id", "").isBlank()) failure = "服务端未返回订单编号，请刷新后重试。"
-                else if (activePage) navigate(mRoute("payment", order = order.mText("id")))
+                else if (activePage && changeType == "DOWNGRADE") {
+                    navigate(mRoute("subscriptions"))
+                    onMessage("已预约降级，可在我的订阅支付下一期费用")
+                } else if (activePage) navigate(mRoute("payment", order = order.mText("id")))
             }
         }
     }
@@ -364,11 +400,16 @@ internal fun ColumnScope.MembershipPaymentScreen(
         val status = order.mText("status").uppercase()
         val active = mEntitlementsActive(order)
         val paid = mPaid(order)
+        val scheduled = paid && order.mText("entitlementsStatus") == "SCHEDULED"
+        val expired = status == "EXPIRED"
+        val downgrade = order.mText("changeType") == "DOWNGRADE"
         val snapshot = mSnapshot(order)
         val pending = status in setOf("PROCESSING", "PAYING")
         val title =
             if (active) "支付成功，权益已生效"
-            else if (paid) "支付成功，权益开通中"
+            else if (scheduled) "支付成功，到期自动降级"
+            else if (expired) "预约降级已失效"
+            else if (paid) "支付成功，权益待确认"
             else if (pending) "支付结果处理中"
             else
                 when (status) {
@@ -398,7 +439,10 @@ internal fun ColumnScope.MembershipPaymentScreen(
                     )
                     Text(
                         if (active) "对应城市会员已开通，可按等级权益接单。"
-                        else if (paid) "请刷新确认开通结果；当前不宣称已恢复接单。"
+                        else if (scheduled) "当前权益保持至到期，届时自动启用已支付的下一期订阅。"
+                        else if (expired) "到期前未支付，订阅已注销。需要时可重新开通。"
+                        else if (paid) "请刷新确认开通结果。"
+                        else if (downgrade) "请在当前订阅到期前支付，支付成功后下一期自动生效。"
                         else if (pending) "等待服务端确认，未确认前不会显示权益生效。" else "当前为云端体验沙箱，不会发起真实扣款。",
                         color = Color.White,
                         fontSize = 15.sp,
@@ -422,11 +466,17 @@ internal fun ColumnScope.MembershipPaymentScreen(
                     DetailRow("订单状态", mStatus(status))
                     DetailRow(
                         "权益状态",
-                        if (active) "已生效" else if (paid) "待确认" else "未开通",
+                        when {
+                            active -> "已生效"
+                            scheduled -> "到期自动生效"
+                            expired -> "已注销"
+                            paid -> "待确认"
+                            else -> "未开通"
+                        },
                         if (active) Green else Muted,
                     )
                     if (order.mText("startAt", "").isNotBlank())
-                        DetailRow("会员开始", mDate(order.mText("startAt")))
+                        DetailRow(if (downgrade) "接续时间" else "会员开始", mDate(order.mText("startAt"), true))
                     if (order.mText("endAt", "").isNotBlank())
                         DetailRow("会员到期", mDate(order.mText("endAt")))
                     MembershipVersionDetail(order.mText("version"))
@@ -438,7 +488,13 @@ internal fun ColumnScope.MembershipPaymentScreen(
                     )
                 }
             }
-            if (active) {
+            if (scheduled || expired) {
+                item {
+                    PrimaryButton(if (scheduled) "查看我的订阅" else "重新选择订阅") {
+                        navigate(if (scheduled) mRoute("subscriptions") else mRoute("city", city = order.mText("city", "")))
+                    }
+                }
+            } else if (active) {
                 item { SectionTitle("已生效的成交权益") }
                 item {
                     SheetCard {
@@ -548,7 +604,7 @@ internal fun ColumnScope.MembershipPaymentScreen(
                 )
             }
         }
-        if (sheet && !paid && !paying)
+        if (sheet && !paid && !paying && !expired)
             DriverDialog(
                 onDismissRequest = { sheet = false },
                 title = { Text("云端沙箱收银台") },

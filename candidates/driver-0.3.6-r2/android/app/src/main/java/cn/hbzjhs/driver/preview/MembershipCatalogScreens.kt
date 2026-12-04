@@ -257,7 +257,7 @@ internal fun ColumnScope.MembershipCenterScreen(
                         "体验结束后还能访问什么？" to
                             "历史订单、钱包、提现、资质和客服继续保留。新增接单、抢单工具、热力图和排名暂停；正在服务的订单允许完成。开通后无需重复提交已通过审核的资质。",
                         "切换城市会改变现有订阅吗？" to "切换的是浏览城市。既有会员的地区、成交金额、到期时间和权益按购买时快照保留；新购根据所选城市的有效配置报价。",
-                        "退款与升级如何办理？" to "首年优惠、升级补差、7天未使用退款及停售退款时限尚待运营确认，本版不自动折算或承诺退款。需要业务协助可进入客服。",
+                        "如何变更订阅？" to "升级支付当前剩余期差价后立即生效，到期时间保持。降级不退款，支付下一期年费后在原订阅到期时生效。到期前7天提醒支付，未付则到期注销。",
                     )
                     .forEachIndexed { index, item ->
                         if (index > 0) HorizontalDivider(color = Line)
@@ -306,7 +306,7 @@ internal fun ColumnScope.MembershipCityScreen(catalog: JSONObject, navigate: (St
             if (active) {
                 MembershipNotice(
                     "已开通${subscription!!.mText("levelName")} · ${subscription.mText("cityName")}",
-                    "有效期至 ${mDate(subscription.mText("endAt", ""))}。在期权益按原成交快照保留；升级与提前续期规则以服务端校验为准。",
+                    "有效期至 ${mDate(subscription.mText("endAt", ""))}。可在我的订阅查看权益和变更等级。",
                 )
                 DriverTextButton(
                     onClick = { navigate(mRoute("subscriptions")) },
@@ -337,7 +337,7 @@ internal fun ColumnScope.MembershipCityScreen(catalog: JSONObject, navigate: (St
             SheetCard {
                 Text("购买说明", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "• 仅支持年度套餐，半年与月度尚未开放。\n• 所有金额由服务端计算；选购、对比、订单使用同一发布版本。\n• 未确认优惠资格前不自动使用首年折扣或升级补差。\n• 自动续费需主动选择；本版仅记录沙箱授权状态。\n• 在期会员权益和成交价按购买快照保留。",
+                    "• 仅支持年度套餐，半年与月度尚未开放。\n• 所有金额由服务端计算；选购、对比、订单使用同一发布版本。\n• 升级补剩余期差价，降级支付下一期费用。\n• 自动续费需主动选择；本版仅记录沙箱授权状态。\n• 在期会员权益和成交价按购买快照保留。",
                     color = Muted,
                     fontSize = 15.sp,
                     lineHeight = 23.sp,
@@ -409,7 +409,7 @@ internal fun ColumnScope.MembershipCompareScreen(
             }
         }
         item {
-            Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
+            Surface(color = SurfaceColor, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(12.dp)) {
                     Text("等级权益明细", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     val rights = levels.flatMap { mRights(it) }.distinctBy { it.mText("key") }

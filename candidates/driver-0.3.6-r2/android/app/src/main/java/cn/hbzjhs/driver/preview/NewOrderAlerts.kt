@@ -597,12 +597,13 @@ fun NewOrderDialog(
         onDismissRequest = { NewOrderAlerts.dismiss(first.key) },
         properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false, usePlatformDefaultWidth = false)
     ) {
+        DriverWindowBars()
         Card(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .wrapContentHeight(),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = SurfaceColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
         ) {
             // 3s reminder progress across the card top: shrinks with the real remaining time.
@@ -839,7 +840,7 @@ fun CompetitionCountdownBar(c: CountdownPresentation.Competition, modifier: Modi
                 progress = { running.fraction },
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp),
                 color = tint,
-                trackColor = Color.White,
+                trackColor = SurfaceMuted,
             )
     }
 }

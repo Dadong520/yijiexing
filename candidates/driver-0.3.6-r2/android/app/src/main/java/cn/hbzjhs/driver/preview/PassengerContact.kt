@@ -174,7 +174,7 @@ internal fun PassengerContactFab(
             },
             enabled = !loading,
             shape = RoundedCornerShape(24.dp),
-            color = GreenStrong,
+            color = displayColor(0xFF00695C, 0xFF174A45),
             shadowElevation = 6.dp,
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
             modifier = Modifier

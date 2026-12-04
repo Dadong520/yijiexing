@@ -146,12 +146,13 @@ class Handler(BaseHTTPRequestHandler):
                             svc.check_right(driver,'heatmap');data=svc.driver_heatmap(driver,query.get('type',['passenger'])[0])
                         elif path=='/api/notifications' and self.command=='GET':
                             a=svc.account(driver);profile=json.loads(a['profile']);st=json.loads(a['state'])
-                            items=list(profile['notices'])
+                            items=list(profile['notices'])+svc.membership_reminder_notices(driver)
                             for o in st['orders']:
                                 if o['stage']!='AVAILABLE':items.append({'id':'ORDER-'+o['id']+'-'+o['stage'],'title':'订单 '+o['id'],'content':'当前状态：'+o['stage'],'createdAt':o.get('updatedAt',o['createdAt']),'orderId':o['id'],'type':'ORDER'})
                             for r in svc.db.execute('SELECT * FROM audits WHERE actor=? ORDER BY id DESC LIMIT 30',('DRIVER:'+driver,)):
                                 items.append({'id':'AUDIT-'+str(r['id']),'title':'云端演示账户操作','content':r['action'],'createdAt':r['created'],'type':'ACCOUNT'})
-                            data={'items':sorted(items,key=lambda i:i['createdAt'],reverse=True),'notifications':items,'sandbox':True}
+                            items.sort(key=lambda i:i['createdAt'],reverse=True)
+                            data={'items':items,'notifications':items,'sandbox':True}
                         elif path=='/api/ranking' and self.command=='GET':svc.check_right(driver,'ranking');data=svc.driver_ranking(driver,query.get('metric',['orders'])[0],query.get('period',['day'])[0])
                         elif path=='/api/local/sample-image-base64' and self.command=='GET':data={'imageBase64':base64.b64encode((ROOT/'static/sandbox-certificate-sample.png').read_bytes()).decode(),'sandbox':True}
                         elif path=='/api/local/sample-image' and self.command=='GET':svc.db.commit();return self.send(200,(ROOT/'static/sandbox-certificate-sample.png').read_bytes(),'image/png')

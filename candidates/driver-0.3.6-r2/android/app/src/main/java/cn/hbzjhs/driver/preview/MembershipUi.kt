@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
 internal val MembershipGold = Color(0xFF80501C)
-internal val MembershipGoldPale = Color(0xFFFFF6E6)
+internal val MembershipGoldPale: Color get() = WarmSoft
 
 @Composable
 internal fun MembershipNotice(title: String, description: String = "", warning: Boolean = false) {
@@ -95,7 +95,7 @@ internal fun MembershipPlanCard(level: JSONObject, city: String, navigate: (Stri
     val vip = id == "VIP"
     val enabled = level.optBoolean("saleEnabled", false)
     Surface(
-        color = if (vip) Color(0xFFFFFCF7) else Color.White,
+        color = if (vip) WarmSoft else SurfaceColor,
         shape = RoundedCornerShape(20.dp),
         border =
             androidx.compose.foundation.BorderStroke(1.dp, if (vip) Color(0xFFE9D6B7) else Line),
@@ -350,11 +350,17 @@ internal fun MembershipEmpty(
 }
 
 @Composable
-internal fun MembershipFooter(amount: Long?, label: String, enabled: Boolean, onClick: () -> Unit) {
-    Surface(color = Color.White, shadowElevation = 8.dp) {
+internal fun MembershipFooter(
+    amount: Long?,
+    label: String,
+    enabled: Boolean,
+    amountLabel: String = "年度应付",
+    onClick: () -> Unit,
+) {
+    Surface(color = SurfaceColor, shadowElevation = 8.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("年度应付  ${mMoney(amount)}", color = Ink, fontWeight = FontWeight.Bold,
+            Text("${if (amount == null) "应付" else amountLabel}  ${mMoney(amount)}", color = Ink, fontWeight = FontWeight.Bold,
                 fontSize = 20.sp, lineHeight = 22.sp)
             PrimaryButton(label, enabled = enabled, onClick = onClick)
         }

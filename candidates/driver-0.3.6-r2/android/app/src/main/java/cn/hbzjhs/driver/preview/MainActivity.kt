@@ -54,10 +54,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DriverAppearance.load(this)
         setContent {
             val store: ConnectedStore = viewModel()
             val state by store.state.collectAsState()
-            NativeTheme(state.largeText) { ConnectedApp(store, state) }
+            DriverAppearanceHost { NativeTheme(state.largeText) { ConnectedApp(store, state) } }
         }
     }
 }
@@ -519,13 +520,20 @@ private fun ConnectedApp(store: ConnectedStore, state: DriverState) {
             containerColor = Page,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             // Reserve space above the trip instead of overlaying its fixed actions.
-            topBar = { if (route.startsWith("detail:")) SnackbarHost(snackbar) },
+            topBar = {
+                if (route.startsWith("detail:")) SnackbarHost(snackbar)
+                if (state.loggedIn && state.activeOrder == null && route == "root" &&
+                    (tab == 0 || tab == 3) && !chromeHidden
+                ) {
+                    MembershipReminderBanner(payload, ::navigate)
+                }
+            },
             snackbarHost = { if (!route.startsWith("detail:")) SnackbarHost(snackbar) },
             bottomBar = {
                 if (state.loggedIn && route == "root" && !chromeHidden)
                     NavigationBar(
                         modifier = Modifier.heightIn(min = 72.dp),
-                        containerColor = Color.White,
+                        containerColor = SurfaceColor,
                         tonalElevation = 0.dp,
                         windowInsets = WindowInsets(0, 0, 0, 0),
                     ) {

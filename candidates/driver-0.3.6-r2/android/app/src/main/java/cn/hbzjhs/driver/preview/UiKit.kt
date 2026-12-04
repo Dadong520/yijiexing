@@ -42,14 +42,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Green = Color(0xFF00897B)
-val Ink = Color(0xFF0F172A)
-val Muted = Color(0xFF475569)
+val Green: Color get() = displayColor(0xFF00897B, 0xFF2DD4BF)
+val Ink: Color get() = displayColor(0xFF0F172A, 0xFFF1F5F9)
+val Muted: Color get() = displayColor(0xFF475569, 0xFFB4C5D7)
 // Soft brand tint only for small selected states; clean airy canvas behind Level 1 cards.
-val Pale = Color(0xFFE6F7F5)
-val Page = Color(0xFFF4F6F9)
-val Line = Color(0xFFE2E8F0)
-val Orange = Color(0xFFF97316)
+val Pale: Color get() = displayColor(0xFFE6F7F5, 0xFF143C38)
+val Page: Color get() = displayColor(0xFFF4F6F9, 0xFF0B131E)
+val Line: Color get() = displayColor(0xFFE2E8F0, 0xFF2B4056)
+val Orange: Color get() = displayColor(0xFFF97316, 0xFFFDBA74)
 
 @Composable
 fun NativeTheme(large: Boolean = false, content: @Composable () -> Unit) {
@@ -59,11 +59,11 @@ fun NativeTheme(large: Boolean = false, content: @Composable () -> Unit) {
     ) {
         MaterialTheme(
             colorScheme =
-                lightColorScheme(
+                (if (DriverAppearance.isNight) darkColorScheme() else lightColorScheme()).copy(
                     primary = Green,
-                    onPrimary = Color.White,
+                    onPrimary = if (DriverAppearance.isNight) Color(0xFF073B34) else SurfaceColor,
                     background = Page,
-                    surface = Color.White,
+                    surface = SurfaceColor,
                     onSurface = Ink,
                     primaryContainer = Pale,
                     onPrimaryContainer = GreenStrong,
@@ -361,7 +361,7 @@ fun SheetCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     // Level 1 surface: airy white card (or deep slate cockpit card) with soft diffused elevation.
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = if (dark) CockpitSurface else Color.White,
+        color = if (dark) CockpitSurface else SurfaceColor,
         contentColor = if (dark) CockpitInk else Ink,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(0.5.dp, if (dark) CockpitBorder else CardBorderSubtle),
@@ -378,8 +378,8 @@ object DriverButtonSize {
     val Corner = 14.dp
 }
 
-private val PrimaryBrush = Brush.linearGradient(listOf(GreenVibrant, Green, GreenStrong))
-private val GrabOrangeBrush = Brush.linearGradient(listOf(Color(0xFFFB923C), AccentOrange, AccentDeep))
+private val PrimaryBrush get() = Brush.linearGradient(if (DriverAppearance.isNight) listOf(Color(0xFF174A45), Color(0xFF123A38), Color(0xFF0D302D)) else listOf(GreenVibrant, Green, GreenStrong))
+private val GrabOrangeBrush get() = Brush.linearGradient(if (DriverAppearance.isNight) listOf(Color(0xFF7C3D12), Color(0xFF803616), Color(0xFF652D17)) else listOf(Color(0xFFFB923C), AccentOrange, AccentDeep))
 
 @Composable
 fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
@@ -609,7 +609,7 @@ fun CancelActionButton(label: String, modifier: Modifier = Modifier, enabled: Bo
         shape = RoundedCornerShape(DriverButtonSize.Corner),
         border = BorderStroke(1.dp, if (enabled) Danger.copy(alpha = 0.4f) else Line),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (enabled) DangerSoft else Color.White,
+            containerColor = if (enabled) DangerSoft else SurfaceColor,
             contentColor = Danger,
             disabledContentColor = DisabledText,
         ),
@@ -668,7 +668,7 @@ fun DriverSegmentTabs(
                     .weight(1f)
                     .heightIn(min = 38.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (on) Color.White else Color.Transparent)
+                    .background(if (on) SurfaceColor else Color.Transparent)
                     .then(if (on) Modifier.border(1.dp, Green.copy(alpha = 0.25f), RoundedCornerShape(8.dp)) else Modifier)
                     .selectable(selected = on, enabled = enabled, role = Role.Tab, onClick = { onSelect(idx) })
                     .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -710,7 +710,7 @@ fun DriverScrollableTabs(
                 onClick = { onSelect(idx) },
                 enabled = enabled,
                 shape = RoundedCornerShape(10.dp),
-                color = if (!enabled) SurfaceMuted else if (on) Pale else Color.White,
+                color = if (!enabled) SurfaceMuted else if (on) Pale else SurfaceColor,
                 border = BorderStroke(1.dp, if (!enabled) Hairline else if (on) Green else Line),
                 modifier = Modifier.heightIn(min = 36.dp),
             ) {

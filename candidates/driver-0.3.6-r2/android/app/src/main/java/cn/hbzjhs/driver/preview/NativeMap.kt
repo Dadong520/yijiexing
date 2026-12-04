@@ -173,7 +173,19 @@ private fun NativeMapLegacy(
                     }
                     onPick != null
                 }
-                m.setStyle("https://tiles.openfreemap.org/styles/liberty") { style ->
+
+            }
+        }
+    }
+    val night = DriverAppearance.isNight
+    var styleRequest by remember { mutableIntStateOf(0) }
+    var styleRevision by remember { mutableIntStateOf(0) }
+    LaunchedEffect(map, night) {
+        val m = map ?: return@LaunchedEffect
+        val request = ++styleRequest
+        ready = false
+        m.setStyle(if (night) "https://tiles.openfreemap.org/styles/dark" else "https://tiles.openfreemap.org/styles/liberty") { style ->
+            if (request != styleRequest) return@setStyle
                     style.addSource(
                         GeoJsonSource(
                             "driver-points",
@@ -229,11 +241,10 @@ private fun NativeMapLegacy(
                                 circleBlur(.7f),
                             )
                     )
+                    styleRevision++
                     ready = true
                     failed = false
                 }
-            }
-        }
     }
     DisposableEffect(owner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -259,7 +270,7 @@ private fun NativeMapLegacy(
         road = null
         if (order != null) road = RoadCache.load(order)
     }
-    LaunchedEffect(ready, position, road, order, heatPoints) {
+    LaunchedEffect(ready, styleRevision, position, road, order, heatPoints) {
         val m = map ?: return@LaunchedEffect
         val style = m.style ?: return@LaunchedEffect
         val p = position?.let { wgs84Point(it.latitude, it.longitude) }
@@ -312,7 +323,7 @@ private fun NativeMapLegacy(
                 if (failed) "地图暂不可用，请检查网络" else "正在加载地图…",
                 modifier =
                     Modifier.align(Alignment.Center)
-                        .background(Color.White.copy(alpha = .9f))
+                        .background(SurfaceColor.copy(alpha = .9f))
                         .padding(12.dp),
                 fontSize = 16.sp,
                 color = Muted,
@@ -323,7 +334,7 @@ private fun NativeMapLegacy(
                 modifier =
                     Modifier.align(Alignment.TopStart)
                         .padding(8.dp)
-                        .background(Color.White.copy(alpha = .92f), RoundedCornerShape(6.dp))
+                        .background(SurfaceColor.copy(alpha = .92f), RoundedCornerShape(6.dp))
                         .padding(6.dp),
                 fontSize = 14.sp,
                 color = Muted,
@@ -342,7 +353,7 @@ private fun NativeMapLegacy(
                 Modifier.align(Alignment.BottomEnd)
                     .padding(10.dp)
                     .size(36.dp)
-                    .background(Color.White, RoundedCornerShape(18.dp)),
+                    .background(SurfaceColor, RoundedCornerShape(18.dp)),
         ) {
             Glyph("navigation", modifier = Modifier.size(19.dp))
         }

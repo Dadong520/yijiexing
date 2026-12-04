@@ -160,12 +160,13 @@ fun DriverPermissions(
         },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        DriverWindowBars()
         Card(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight(0.88f),
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+            colors = CardDefaults.cardColors(containerColor = SurfaceColor)
         ) {
             Column(
                 modifier = Modifier

@@ -166,11 +166,12 @@ fun DriverDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        DriverWindowBars()
         Box(
             Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 6.dp, modifier = modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(16.dp), color = SurfaceColor, shadowElevation = 6.dp, modifier = modifier.fillMaxWidth()) {
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 640.dp).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -450,7 +451,7 @@ fun MembershipIdentityCard(store: ConnectedStore, navigate: (String) -> Unit) {
                     modifier = Modifier.weight(1f).heightIn(min = DriverButtonSize.Min),
                     shape = RoundedCornerShape(DriverButtonSize.Corner),
                     border = BorderStroke(1.dp, cardGold.copy(alpha = 0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White.copy(alpha = 0.08f)),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceColor.copy(alpha = 0.08f)),
                 ) {
                     Text("开通记录", color = Color.White)
                 }

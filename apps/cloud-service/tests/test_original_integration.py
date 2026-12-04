@@ -2,7 +2,8 @@
 import uuid, base64, datetime as dt, json, pathlib, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 from server import make_server,start_scheduler
-from common import SAMPLE_IMAGE,stamp,now
+from common import SAMPLE_IMAGE,parse_time,stamp,now
+from unittest.mock import patch
 
 class LocalIntegration(unittest.TestCase):
     def setUp(self):
@@ -85,6 +86,78 @@ class LocalIntegration(unittest.TestCase):
         self.admin('config.restore',{'scope':'city','target':'420500','expectedRevision':self.cfg()['revision']});self.assertEqual(self.level()['price'],19900);self.publish();c=self.cat();self.assertEqual(self.level(c)['price'],25000);self.assertEqual(c['city']['id'],'420500');self.assertEqual(c['city']['drivers'],368)
     def test_price_revalidated_before_pay(self):
         d=self.buy(outcome='PENDING');oid=d['result']['order']['id'];self.draft({'levels':{'NORMAL':{'price':22000}}});self.publish();self.request('/api/benefits/pay',{'orderId':oid,'outcome':'SUCCESS'},expected=409);self.assertIsNone(self.cat()['subscription'])
+    def change_membership(self, level, expected=200, **overrides):
+        cat=self.cat()
+        quote=cat['subscriptionChangeQuotes'].get(level,{})
+        body={'city':'420500','level':level,'version':cat['version'],'agree':True,
+              'paymentMethod':'WECHAT','idempotencyKey':str(uuid.uuid4()),
+              'changeType':quote.get('changeType'),'quotedAmount':quote.get('amount'),
+              'previousSubscriptionId':cat['subscription']['id']}
+        return self.request('/api/benefits/orders',{**body,**overrides},expected=expected)
+
+    def test_subscription_upgrade_prorates_and_preserves_expiry(self):
+        old=self.buy()['result']['subscription']
+        expires=parse_time(old['endAt'])
+        with patch('benefits.now',return_value=expires-dt.timedelta(days=90)):
+            cat=self.cat()
+            annual_diff=self.level(cat,'VIP')['price']-old['rightsSnapshot']['price']
+            amount=(annual_diff*90+364)//365
+            self.assertEqual(cat['subscriptionChangeQuotes']['VIP']['amount'],amount)
+            self.change_membership('VIP',expected=409,quotedAmount=amount-1)
+            order=self.change_membership('VIP')['result']['order']
+            pay={'orderId':order['id'],'outcome':'SUCCESS'}
+            sub=self.request('/api/benefits/pay',pay)['result']['subscription']
+            self.assertEqual((sub['amount'],sub['endAt'],sub['level']),(amount,old['endAt'],'VIP'))
+            self.assertEqual(self.request('/api/benefits/pay',pay)['result']['subscription']['id'],sub['id'])
+            self.assertEqual(self.cat()['subscription']['id'],sub['id'])
+            history=self.request('/api/benefits/subscriptions')['history']
+            self.assertEqual(next(h['status'] for h in history if h['id']==old['id']),'UPGRADED')
+            self.assertIsNone(self.cat('420100')['subscription'])
+
+    def test_downgrade_paid_activates_at_expiry_with_locked_price(self):
+        old=self.buy('VIP')['result']['subscription']
+        end=parse_time(old['endAt'])
+        order=self.change_membership('NORMAL')['result']['order']
+        self.assertEqual(order['amount'],self.level()['price'])
+        self.change_membership('NORMAL',expected=409,changeType='DOWNGRADE',quotedAmount=order['amount'])
+        self.draft({'levels':{'NORMAL':{'price':22100}}});self.publish()
+        with patch('benefits.now',return_value=end-dt.timedelta(days=7)):
+            result=self.request('/api/benefits/pay',{'orderId':order['id'],'outcome':'SUCCESS'})['result']
+            self.assertEqual(result['subscription']['status'],'SCHEDULED')
+            self.assertEqual(result['order']['amount'],order['amount'])
+            self.assertEqual(self.cat()['subscription']['id'],old['id'])
+            self.assertFalse(self.cat()['pendingChanges'][0]['reminderDue'])
+        with patch('benefits.now',return_value=end):
+            cat=self.cat()
+            self.assertEqual(cat['subscription']['level'],'NORMAL')
+            self.assertEqual(cat['subscription']['startAt'],old['endAt'])
+            self.assertEqual(cat['pendingChanges'],[])
+            paid=self.request('/api/benefits/orders/'+order['id'])['order']
+            self.assertEqual(paid['entitlementsStatus'],'ACTIVE')
+            self.assertTrue(cat['canAccept'])
+
+    def test_unpaid_downgrade_reminder_and_expiry(self):
+        old=self.buy('VIP')['result']['subscription']
+        end=parse_time(old['endAt'])
+        order=self.change_membership('NORMAL')['result']['order']
+        path='/api/benefits/orders/'+order['id']
+        def reminder_ids():
+            return [n.get('memberOrderId') for n in self.request('/api/notifications')['items']]
+        with patch('benefits.now',return_value=end-dt.timedelta(days=7,seconds=1)):
+            self.assertNotIn(order['id'],reminder_ids())
+        with patch('benefits.now',return_value=end-dt.timedelta(days=7)):
+            self.assertIn(order['id'],reminder_ids())
+            self.request('/api/benefits/pay',{'orderId':order['id'],'outcome':'FAILED'})
+            self.assertEqual(self.request(path)['order']['status'],'FAILED')
+            self.assertEqual(self.cat()['subscription']['id'],old['id'])
+        with patch('benefits.now',return_value=end):
+            cat=self.cat()
+            self.assertIsNone(cat['subscription'])
+            self.assertFalse(cat['canAccept'])
+            self.assertNotIn(order['id'],reminder_ids())
+            self.assertEqual(self.request(path)['order']['status'],'EXPIRED')
+            self.request('/api/benefits/pay',{'orderId':order['id'],'outcome':'SUCCESS'},expected=409)
+
     def test_conflict_optimistic_revision(self):
         rev=self.cfg()['revision'];self.draft({'levels':{'NORMAL':{'price':22200}}});self.admin('config.draft',{'scope':'city','target':'420500','expectedRevision':rev,'patch':{}},expected=409)
     def test_new_accept_blocks_server_bypass(self):
