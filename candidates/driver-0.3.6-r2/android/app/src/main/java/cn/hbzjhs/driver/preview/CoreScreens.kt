@@ -61,14 +61,14 @@ fun LocalLogin(store: ConnectedStore) {
     var selectedPhone by rememberSaveable { mutableStateOf("13800000003") }
     var connectionDialog by remember { mutableStateOf(false) }
     var agreed by rememberSaveable { mutableStateOf(false) }
-    var accountMenu by remember { mutableStateOf(false) }
+    var showDetails by rememberSaveable { mutableStateOf(false) }
     val loading by store.loading.collectAsState()
     val sessionAvailable by store.sessionAvailable.collectAsState()
     val connectionError by store.error.collectAsState()
     val driverAccounts = listOf(
-        "13800000001" to "体验司机01 (13800000001)",
-        "13800000002" to "体验司机02 (13800000002)",
-        "13800000003" to "体验司机03 (13800000003)",
+        "13800000001" to "体验司机01",
+        "13800000002" to "体验司机02",
+        "13800000003" to "体验司机03",
     )
 
     Column(
@@ -131,78 +131,108 @@ fun LocalLogin(store: ConnectedStore) {
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        Text("选择体验司机账号", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-        Spacer(Modifier.height(8.dp))
-
-        Box(Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { accountMenu = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text("体验司机${selectedPhone.takeLast(2)}", fontSize = 15.sp)
-                Spacer(Modifier.weight(1f))
-                Text("切换账号", fontSize = 14.sp)
-            }
-            DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
+        Spacer(Modifier.height(16.dp))
+        SheetCard {
+            Text("选择体验司机账号", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 driverAccounts.forEach { (phone, label) ->
-                    DropdownMenuItem(text = { Text(label) }, onClick = { selectedPhone = phone; accountMenu = false }, modifier = Modifier.heightIn(min = 48.dp))
+                    val selected = selectedPhone == phone
+                    Surface(
+                        onClick = { selectedPhone = phone },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) Pale else SurfaceMuted,
+                        border = BorderStroke(1.dp, if (selected) Green else Line),
+                        modifier = Modifier.weight(1f).heightIn(min = 42.dp),
+                    ) {
+                        Box(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                label,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) GreenStrong else Ink,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
-        }
-
-        OutlinedTextField(inviteCode, { inviteCode = it.take(20) }, label = { Text("邀请码（选填，首次注册有效）") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .toggleable(
-                    value = agreed,
-                    role = Role.Checkbox,
-                    onValueChange = { agreed = it },
+            OutlinedTextField(
+                inviteCode,
+                { inviteCode = it.take(20) },
+                label = { Text("邀请码（选填，首次注册有效）") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(
+                        value = agreed,
+                        role = Role.Checkbox,
+                        onValueChange = { agreed = it },
+                    )
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(agreed, onCheckedChange = null)
+                Text(
+                    "我已了解体验说明和共享演示数据范围",
+                    fontSize = 14.sp,
+                    color = Ink,
+                    modifier = Modifier.weight(1f).padding(start = 10.dp),
                 )
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(agreed, onCheckedChange = null)
-            Text(
-                "我已了解体验说明和共享演示数据范围",
-                fontSize = 15.sp,
-                color = Ink,
-                modifier = Modifier.weight(1f).padding(start = 10.dp),
+            }
+            Spacer(Modifier.height(8.dp))
+            PrimaryButton(
+                if (loading) "正在进入…" else "进入体验",
+                enabled = !loading && agreed,
+                onClick = {
+                    store.loginExperience(selectedPhone, inviteCode)
+                },
             )
         }
 
-        Spacer(Modifier.height(8.dp))
-        PrimaryButton(
-            if (loading) "正在进入…" else "进入体验",
-            enabled = !loading && agreed,
-            onClick = {
-                store.loginExperience(selectedPhone, inviteCode)
-            },
-        )
-
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
         SheetCard {
-            Text("体验说明", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("体验说明", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text(
                 "体验账号共用演示数据；支付、退款为模拟，不会真实扣款。请使用演示资料。",
                 color = Muted,
-                fontSize = 15.sp,
-                lineHeight = 24.sp,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Text(
-                "本应用用于独立演示验证。选择账号即可体验司机抢单、计价与行程管理；未对接真实短信、实名认证与银行结算。",
-                color = Muted,
                 fontSize = 14.sp,
-                lineHeight = 20.sp,
+                lineHeight = 21.sp,
                 modifier = Modifier.padding(top = 6.dp),
             )
+            CoreTextButton(
+                onClick = { showDetails = !showDetails },
+            ) {
+                Text(
+                    if (showDetails) "收起详细说明 ▴" else "查看完整体验说明 ▾",
+                    fontSize = 13.sp,
+                    color = GreenStrong,
+                )
+            }
+            if (showDetails) {
+                Text(
+                    "本应用用于独立演示验证。选择账号即可体验司机抢单、计价与行程管理；未对接真实短信、实名认证与银行结算。",
+                    color = Muted,
+                    fontSize = 13.sp,
+                    lineHeight = 20.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Text(
+                    "本版不连接现有测试或生产环境",
+                    fontSize = 13.sp,
+                    color = Muted,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+            }
         }
-        Text(
-            "本版不连接现有测试或生产环境",
-            fontSize = 14.sp,
-            color = Muted,
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        )
     }
 
     if (connectionDialog) {
@@ -544,7 +574,20 @@ fun ConnectedHome(
                                             Text("重新定位", fontSize = 13.sp)
                                         }
                                     } else {
-                                        Pill("实时接单中", GreenStrong, Pale)
+                                        Surface(
+                                            onClick = { navigate("settings") },
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = Pale,
+                                            border = BorderStroke(1.dp, Green.copy(alpha = 0.25f)),
+                                        ) {
+                                            Text(
+                                                "${state.range}km · ${if (state.voice) "播报开" else "静音"} ›",
+                                                color = GreenStrong,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2084,22 +2127,28 @@ fun ConnectedOrders(
     onSelectedChange: (Int) -> Unit,
 ) {
     val tabs = listOf("全部", "进行中", "待支付", "已完成", "已取消", "待出发预约")
-    val rows =
-        state.orders.filter {
-            it.stage != Stage.AVAILABLE &&
-                when (selected) {
-                    1 -> it.isActive
-                    2 -> it.stage in setOf(Stage.PREPAY, Stage.WAIT_PAY)
-                    3 -> it.stage == Stage.DONE
-                    4 -> it.stage == Stage.CANCELLED
-                    5 -> it.isWaitingReservation
-                    else -> true
-                }
+    val nonAvail = state.orders.filter { it.stage != Stage.AVAILABLE }
+    fun matchesTab(order: cn.hbzjhs.driver.preview.DriverOrder, idx: Int): Boolean =
+        when (idx) {
+            1 -> order.isActive
+            2 -> order.stage in setOf(Stage.PREPAY, Stage.WAIT_PAY)
+            3 -> order.stage == Stage.DONE
+            4 -> order.stage == Stage.CANCELLED
+            5 -> order.isWaitingReservation
+            else -> true
         }
+    val rows = nonAvail.filter { matchesTab(it, selected) }
+    val tabLabels = tabs.mapIndexed { idx, label ->
+        if (idx == 0) "$label ${nonAvail.size}"
+        else {
+            val c = nonAvail.count { matchesTab(it, idx) }
+            if (c > 0) "$label $c" else label
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         PageHeader("我的订单")
         DriverScrollableTabs(
-            items = tabs,
+            items = tabLabels,
             selectedIndex = selected,
             onSelect = onSelectedChange,
             modifier = Modifier.padding(horizontal = Gap.L, vertical = 4.dp),

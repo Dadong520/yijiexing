@@ -1,5 +1,6 @@
 package cn.hbzjhs.passenger
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,13 +26,16 @@ internal fun BookingPricePreview(state: JSONObject, fare: BookingFare, choice: S
         Text("运价费 ¥${money(fare.tripFare)}${if (fare.serviceFee > 0) " · 服务费 ¥${money(fare.serviceFee)}" else ""}", color = Ink, fontSize = TypeScale.Body, fontWeight = FontWeight.SemiBold)
         Text("约${"%.2f".format(java.util.Locale.ROOT, fare.meters / 1000)}公里${if (fare.night) " · 夜间" else ""}${if (fare.returning) " · 含回空" else ""}", color = Muted, fontSize = TypeScale.Caption)
       }
-      Box(
+      Row(
         Modifier
           .clip(RoundedCornerShape(8.dp))
           .background(BrandSoft)
-          .padding(horizontal = 10.dp, vertical = 6.dp)
+          .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        Text("预计 ¥${money(fare.payable(selected))}", color = BrandStrong, fontWeight = FontWeight.Bold, fontSize = TypeScale.Title)
+        Text("预计", color = BrandStrong, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        FareAmountText(money(fare.payable(selected)), color = BrandStrong, majorSizeSp = 18f)
       }
     }
     Box(Modifier.fillMaxWidth()) {
@@ -54,13 +58,33 @@ internal fun BookingPricePreview(state: JSONObject, fare: BookingFare, choice: S
           )
         }
       } else {
-        PassengerTextButton(onClick = { menu = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-          val label = when {
-            selected != null && choice == "AUTO" -> "已选最大优惠：${selected.text("label", selected.text("name"))} (−¥${money(fare.discount(selected))}) ▾"
-            selected != null -> "优惠券：${selected.text("label", selected.text("name"))} (−¥${money(fare.discount(selected))}) ▾"
-            else -> "优惠券：不使用优惠券（有 ${coupons.size} 张可用）▾"
+        val label = when {
+          selected != null && choice == "AUTO" -> "已选最大优惠：${selected.text("label", selected.text("name"))} (−¥${money(fare.discount(selected))})"
+          selected != null -> "优惠券：${selected.text("label", selected.text("name"))} (−¥${money(fare.discount(selected))})"
+          else -> "优惠券：不使用优惠券（有 ${coupons.size} 张可用）"
+        }
+        Surface(
+          onClick = { menu = true },
+          enabled = enabled,
+          shape = RoundedCornerShape(10.dp),
+          color = if (selected != null) BrandSoft else SurfaceMuted,
+          border = BorderStroke(1.dp, if (selected != null) Teal.copy(alpha = 0.35f) else DividerTone),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              label,
+              fontSize = TypeScale.Body,
+              fontWeight = if (selected != null) FontWeight.SemiBold else FontWeight.Normal,
+              color = if (!enabled) DisabledText else if (selected != null) BrandStrong else Ink,
+              modifier = Modifier.weight(1f),
+            )
+            Text("▾", color = if (selected != null) BrandStrong else Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
           }
-          Text(label)
         }
         DropdownMenu(menu, { menu = false }) {
           DropdownMenuItem(
@@ -115,7 +139,9 @@ internal fun CancelFeePayment(order: JSONObject, store: PassengerStore) {
 
 @Composable
 internal fun FareDetailRows(detail: JSONObject) {
-  KV("计费里程", "${detail.optLong("meters")}米 · ${when(detail.text("source")) { "METER" -> "实际定位计费"; "ESTIMATE" -> "预估计费"; else -> "预估里程回退" }}")
+  val m = detail.optLong("meters")
+  val distText = if (m >= 1000L) String.format(java.util.Locale.ROOT, "%.2f 公里", m / 1000.0) else "$m 米"
+  KV("计费里程", "$distText · ${when(detail.text("source")) { "METER" -> "实际定位计费"; "ESTIMATE" -> "预估计费"; else -> "预估里程回退" }}")
   KV("等候费", "¥${money(detail.optLong("waitFee"))} · ${detail.optLong("waitMinutes")}分钟")
   KV("夜间计价", if (detail.optBoolean("night")) "是" else "否")
   val tariff = detail.optJSONObject("tariff")
