@@ -92,6 +92,14 @@ object AppUpdateRules {
     )
   }
 
+  fun checkedRelease(rawJson: String, currentVersionCode: Int, origin: String): AppUpdateRelease? {
+    // Validate integrity even when the remote code is equal or older; a disabled
+    // or malformed manifest is unavailable, never proof of being up to date.
+    val remote = parse(rawJson, "passenger", 0, origin)
+      ?: error("更新清单暂不可用")
+    return remote.takeIf { it.versionCode > currentVersionCode }
+  }
+
   fun formatMegabytes(bytes: Long): String {
     if (bytes <= 0L) return ""
     val mb = bytes / (1024.0 * 1024.0)
@@ -104,7 +112,11 @@ object AppUpdateRules {
 internal object PassengerUpdateRequests {
   var serial by mutableIntStateOf(0)
   var status by mutableStateOf("")
-  fun request() { serial++ }
+  var handledSerial = 0
+  fun request() {
+    status = "正在检查更新…"
+    serial++
+  }
 }
 
 private suspend fun fetchPassengerReleaseChecked(origin: String): Result<AppUpdateRelease?> = withContext(Dispatchers.IO) {
@@ -128,13 +140,7 @@ private suspend fun fetchPassengerReleaseChecked(origin: String): Result<AppUpda
         }
         output.toByteArray()
       }.takeIf { it.size <= 64 * 1024 }?.toString(Charsets.UTF_8) ?: error("更新清单内容异常")
-      AppUpdateRules.parse(
-        rawJson = body,
-        role = "passenger",
-        currentVersionCode = BuildConfig.VERSION_CODE,
-        origin = cleanOrigin,
-        defaultDownloadPath = "/download-passenger.apk",
-      )
+      AppUpdateRules.checkedRelease(body, BuildConfig.VERSION_CODE, cleanOrigin)
     } finally {
       conn.disconnect()
     }
@@ -142,9 +148,6 @@ private suspend fun fetchPassengerReleaseChecked(origin: String): Result<AppUpda
     if (err is CancellationException) throw err
   }
 }
-
-private suspend fun fetchLatestPassengerRelease(origin: String): AppUpdateRelease? =
-  fetchPassengerReleaseChecked(origin).getOrNull()
 
 private suspend fun downloadAndVerifyPassengerApk(
   context: Context,
@@ -245,35 +248,39 @@ fun PassengerAutoUpdatePrompt() {
   var downloadedApk by remember { mutableStateOf<File?>(null) }
   var statusError by remember { mutableStateOf<String?>(null) }
   var needPermissionHint by remember { mutableStateOf(false) }
-  var lastManual by remember { mutableIntStateOf(PassengerUpdateRequests.serial) }
+  var checking by remember { mutableStateOf(false) }
   val manual = PassengerUpdateRequests.serial
 
-  LaunchedEffect(Unit) {
-    release = fetchLatestPassengerRelease(BuildConfig.CLOUD_API_ORIGIN)
-  }
   LaunchedEffect(manual) {
-    if (manual != lastManual) {
-      lastManual = manual
-      PassengerUpdateRequests.status = "正在检查更新…"
-      fetchPassengerReleaseChecked(BuildConfig.CLOUD_API_ORIGIN)
-        .onSuccess { rel ->
-          if (rel != null) {
-            if (release?.versionCode != rel.versionCode) {
-              downloadedApk = null
-              statusError = null
-              needPermissionHint = false
-            }
-            release = rel
-            dismissed = false
-            PassengerUpdateRequests.status = "发现新版本 ${rel.versionName}"
-          } else {
-            PassengerUpdateRequests.status = "当前已是最新版本 (${BuildConfig.VERSION_NAME})"
-          }
+    val isManual = manual != PassengerUpdateRequests.handledSerial
+    checking = true
+    try {
+      val result = fetchPassengerReleaseChecked(BuildConfig.CLOUD_API_ORIGIN)
+      result.onSuccess { rel ->
+        if (release != rel) {
+          downloadedApk = null
+          statusError = null
+          needPermissionHint = false
         }
-        .onFailure { err ->
-          if (err is CancellationException) throw err
-          PassengerUpdateRequests.status = "检查失败，请确认网络后重试"
+        release = rel
+        if (isManual) {
+          dismissed = false
+          PassengerUpdateRequests.status = if (rel != null) "发现新版本 ${rel.versionName}"
+            else "当前已是最新版本 (${BuildConfig.VERSION_NAME})"
         }
+      }.onFailure { err ->
+        if (err is CancellationException) throw err
+        // A failed or withdrawn manifest must not leave an old install target active.
+        release = null
+        downloadedApk = null
+        statusError = null
+        needPermissionHint = false
+        if (isManual) PassengerUpdateRequests.status = "检查失败，请确认网络后重试"
+      }
+      // A request cancelled by temporary unmounting remains pending for the next mount.
+      if (isManual) PassengerUpdateRequests.handledSerial = manual
+    } finally {
+      checking = false
     }
   }
 
@@ -291,8 +298,9 @@ fun PassengerAutoUpdatePrompt() {
       downloadedApk != null -> "立即安装"
       else -> "立即更新"
     },
-    confirmEnabled = !downloading,
+    confirmEnabled = !downloading && !checking,
     onConfirm = {
+      if (checking || release != target) return@PassengerModal
       val ready = downloadedApk
       if (ready != null && ready.exists()) {
         runCatching { launchPassengerApkInstall(context, ready) }
@@ -309,6 +317,7 @@ fun PassengerAutoUpdatePrompt() {
           downloadAndVerifyPassengerApk(context, target) { pct -> progress = pct }
         }.onSuccess { apk ->
           downloading = false
+          if (release != target || checking) return@onSuccess
           downloadedApk = apk
           runCatching { launchPassengerApkInstall(context, apk) }
             .onSuccess { needPermissionHint = !it }
