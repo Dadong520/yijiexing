@@ -518,7 +518,9 @@ private fun ConnectedApp(store: ConnectedStore, state: DriverState) {
             Modifier.fillMaxSize().widthIn(max = 650.dp),
             containerColor = Page,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            snackbarHost = { SnackbarHost(snackbar) },
+            // Reserve space above the trip instead of overlaying its fixed actions.
+            topBar = { if (route.startsWith("detail:")) SnackbarHost(snackbar) },
+            snackbarHost = { if (!route.startsWith("detail:")) SnackbarHost(snackbar) },
             bottomBar = {
                 if (state.loggedIn && route == "root" && !chromeHidden)
                     NavigationBar(

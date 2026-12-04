@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 /** Held only in memory for one confirmation dialog. toString never prints the number. */
@@ -108,10 +109,22 @@ private fun PassengerContactConfirmDialog(
  * 悬浮「联系乘客」按钮：点击请求真实乘客号码并在弹窗二次确认后再进系统拨号，保持完整安全协议。
  */
 @Composable
-internal fun PassengerContactFab(order: DriverOrder, store: ConnectedStore, modifier: Modifier = Modifier) {
+internal fun PassengerContactFab(
+    order: DriverOrder,
+    store: ConnectedStore,
+    modifier: Modifier = Modifier,
+    compactAfterIntro: Boolean = false,
+) {
     val payload by store.payload.collectAsState()
     val scope = PassengerContactRules.scope(driverAccount(payload), order) ?: return
     if (order.isPrivateExample) return
+    var expanded by remember(scope, compactAfterIntro) { mutableStateOf(true) }
+    LaunchedEffect(scope, compactAfterIntro) {
+        if (compactAfterIntro) {
+            delay(5_000)
+            expanded = false
+        }
+    }
     var generation by remember(scope) { mutableIntStateOf(0) }
     var loading by remember(scope) { mutableStateOf(false) }
     var contact by remember(scope) { mutableStateOf<PassengerContact?>(null) }
@@ -165,7 +178,7 @@ internal fun PassengerContactFab(order: DriverOrder, store: ConnectedStore, modi
             shadowElevation = 6.dp,
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
             modifier = Modifier
-                .heightIn(min = 44.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .semantics { contentDescription = "联系乘客" },
         ) {
             Row(
@@ -174,12 +187,14 @@ internal fun PassengerContactFab(order: DriverOrder, store: ConnectedStore, modi
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Glyph("phone", Color.White, Modifier.size(16.dp))
-                Text(
-                    if (loading) "获取中…" else "联系乘客",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                if (expanded) {
+                    Text(
+                        if (loading) "获取中…" else "联系乘客",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }
