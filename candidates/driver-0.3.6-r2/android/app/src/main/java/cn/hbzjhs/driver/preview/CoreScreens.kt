@@ -85,6 +85,7 @@ fun LocalLogin(store: ConnectedStore) {
             alignment = Alignment.BottomCenter,
             modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(22.dp)),
         )
+        DriverUpdateCheckControl()
         Spacer(Modifier.height(18.dp))
         Text("宜捷行 · 司机", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Green)
         Text("欢迎回来，师傅", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
@@ -642,6 +643,7 @@ fun ConnectedProfile(
         verticalArrangement = Arrangement.spacedBy(Gap.M),
     ) {
         item { PageHeader("司机之家", action = "听单设置", onAction = { navigate("settings") }) }
+        item { SheetCard { DriverUpdateCheckControl() } }
         item { DriverQualificationBanner(payload, navigate) }
         if (payload.optJSONObject("operations")?.optJSONObject("company")?.optString("splitAccountStatus") == "UNSIGNED") item {
             BusinessHint("所属公司尚未开通模拟分账账户，开通后可上线接单")
