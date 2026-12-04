@@ -52,12 +52,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 
-val Teal = Color(0xFF00796E)
-val Ink = Color(0xFF0F1B2A)
-val Muted = Color(0xFF4B5B6B)
-// Distinct cool grey-blue backdrop so white cards stand out with crisp contrast.
-val Paper = Color(0xFFEEF2F5)
-val Amber = Color(0xFFF59E0B)
+val Teal = Color(0xFF00897B)
+val Ink = Color(0xFF0F172A)
+val Muted = Color(0xFF475569)
+// Clean airy canvas so Level 1 white cards pop with soft diffused elevation.
+val Paper = Color(0xFFF4F6F9)
+val Amber = Color(0xFFF97316)
 
 class MainActivity : ComponentActivity() {
   private var incomingPair by mutableStateOf<String?>(null)
@@ -208,14 +208,24 @@ fun PassengerApp(
             modifier = Modifier.weight(1f),
           )
           if (logged) {
-            // The service city (where trips are offered), not the phone's current location. Location
-            // permission and connection live in 我的 → 应用与连接; faults still show below this bar.
-            Text(
-              "服务城市 " + state.optJSONObject("passenger")?.text("cityName", "宜昌市").orEmpty(),
-              color = Muted,
-              fontSize = 13.sp,
-              maxLines = 1,
-            )
+            // The service city (where trips are offered), not the phone's current location.
+            Row(
+              Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(BrandSoft)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+              Box(Modifier.size(7.dp).clip(CircleShape).background(Teal))
+              Text(
+                state.optJSONObject("passenger")?.text("cityName", "宜昌市").orEmpty(),
+                color = BrandStrong,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+              )
+            }
             IconButton(onClick = { store.refresh() }, enabled = !busy) {
               Icon(Icons.Default.Refresh, contentDescription = "刷新订单", tint = Teal)
             }
@@ -229,7 +239,7 @@ fun PassengerApp(
         if (logged && !connected)
           Row(
             Modifier.fillMaxWidth()
-              .background(Color(0xFFFFF4DC))
+              .background(AccentSoft)
               .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -237,12 +247,10 @@ fun PassengerApp(
             PassengerTextButton(onClick = { store.refresh() }, enabled = !busy) { Text("重试连接") }
           }
         if (busy && !chromeHidden) {
-          LinearProgressIndicator(Modifier.fillMaxWidth())
-          Text(
-            "正在更新，请稍候…",
-            fontSize = 13.sp,
-            color = Muted,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+          LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth().height(2.dp),
+            color = Teal,
+            trackColor = BrandSoft,
           )
         }
         error?.let {
@@ -354,12 +362,12 @@ fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 fun Panel(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-  // White card against cool-grey Paper backdrop with a subtle accent bar on titled cards.
+  // Level 1 surface: airy white card with soft diffused elevation and subtle outline.
   Card(
     colors = CardDefaults.cardColors(containerColor = Color.White),
-    shape = RoundedCornerShape(14.dp),
-    border = BorderStroke(1.dp, DividerTone),
-    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    shape = RoundedCornerShape(16.dp),
+    border = BorderStroke(0.5.dp, CardBorderSubtle),
+    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(

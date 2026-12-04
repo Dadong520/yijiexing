@@ -309,7 +309,14 @@ fun ConnectedHome(
     }
     val available = if (selectedKind == null) allAvailable else allAvailable.filter { it.kind == selectedKind }
 
-    Box(Modifier.fillMaxSize().background(Page)) {
+    var nightCockpit by rememberSaveable { mutableStateOf(false) }
+    val bgCanvas = if (nightCockpit) CockpitCanvas else Page
+    val headerBg = if (nightCockpit) CockpitSurface else Color.White
+    val primaryInk = if (nightCockpit) CockpitInk else Ink
+    val secondaryInk = if (nightCockpit) CockpitMuted else Muted
+
+    CompositionLocalProvider(LocalDriverCockpitDark provides nightCockpit) {
+    Box(Modifier.fillMaxSize().background(bgCanvas)) {
         // The identity bar sits above the map (never on top of it). The order sheet can be dragged
         // over the map or down to a handle; at half height it keeps ~360dp so hall/in-trip actions
         // stay reachable on small screens and with large text, and the map gives way first.
@@ -323,8 +330,8 @@ fun ConnectedHome(
             if (!chromeHidden) DriverQualificationBanner(payload, navigate)
             if (!chromeHidden) Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                shadowElevation = 1.dp
+                color = headerBg,
+                shadowElevation = if (nightCockpit) 0.dp else 2.dp
             ) {
                 Row(
                     Modifier
@@ -341,31 +348,46 @@ fun ConnectedHome(
                         Box(
                             Modifier.size(36.dp)
                                 .clip(CircleShape)
-                                .background(Pale),
+                                .background(if (nightCockpit) CockpitElevated else Pale),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Glyph("profile", Ink, Modifier.size(20.dp))
+                            Glyph("profile", if (nightCockpit) CockpitAccent else GreenStrong, Modifier.size(20.dp))
                         }
                         Column(Modifier.padding(start = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("宜捷行·司机", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+                                Text("宜捷行·司机", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primaryInk)
                                 Spacer(Modifier.width(6.dp))
                                 Pill(profile.optString("cityName", "宜昌市"))
                             }
                             Text(
                                 profile.optString("name", "司机"),
                                 fontSize = 12.sp,
-                                color = Muted,
+                                color = secondaryInk,
                             )
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Pill(if (online) "网络正常" else "离线", if (online) Green else Orange)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (nightCockpit) CockpitElevated else SurfaceMuted)
+                                .border(1.dp, if (nightCockpit) CockpitBorder else Line, RoundedCornerShape(999.dp))
+                                .clickable(role = Role.Button) { nightCockpit = !nightCockpit }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                if (nightCockpit) "日间" else "夜间",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (nightCockpit) CockpitAccent else Ink,
+                            )
+                        }
+                        Pill(if (online) "在线" else "离线", if (online) Green else Orange)
                         IconButton(
                             onClick = { navigate("notifications") },
-                            modifier = Modifier.size(48.dp).semantics { contentDescription = "消息通知" },
+                            modifier = Modifier.size(44.dp).semantics { contentDescription = "消息通知" },
                         ) {
-                            Glyph("bell", Ink, Modifier.size(22.dp))
+                            Glyph("bell", primaryInk, Modifier.size(22.dp))
                         }
                     }
                 }
@@ -377,10 +399,10 @@ fun ConnectedHome(
                 attentionKey = listOf(active?.id, active?.stage, state.online, canAccept, online),
                 collapsedLabel = if (active != null) "显示当前行程" else "显示听单与订单大厅",
                 minHalfContent = 300.dp,
-                containerColor = Page,
+                containerColor = bgCanvas,
                 map = { mapModifier -> NativeMap(mapModifier, order = active) },
                 bottomBar = if (state.online && active == null) ({
-                    Surface(color = Color.White, border = BorderStroke(1.dp, Line)) {
+                    Surface(color = headerBg, border = BorderStroke(0.5.dp, if (nightCockpit) CockpitBorder else Line)) {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                             CancelActionButton(
                                 "点击下线 · 停止听单",
@@ -465,45 +487,38 @@ fun ConnectedHome(
                     else if (!state.online)
                         item {
                             SheetCard {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("当前休息中", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink)
-                                        Text("上线后将实时接收附近订单派单", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Column {
+                                        Text("当前休息中", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryInk)
+                                        Text("上线后将实时接收附近订单派单与语音播报", color = secondaryInk, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
                                     }
-                                    Button(
-                                        onClick = onToggle,
+                                    PrimaryButton(
+                                        "开始听单 · 立即出车",
                                         enabled = online,
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.White),
-                                        modifier = Modifier.height(48.dp).widthIn(min = 100.dp)
-                                    ) {
-                                        Text("开始听单", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                    }
+                                        onClick = onToggle,
+                                    )
                                 }
                             }
                         }
                     if (state.online && active == null)
                         item {
                             Surface(
-                                color = Color.White,
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, Line),
+                                color = headerBg,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(0.5.dp, if (nightCockpit) CockpitBorder else CardBorderSubtle),
+                                shadowElevation = if (nightCockpit) 0.dp else 2.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(10.dp).clip(CircleShape).background(Green))
+                                        ListeningRadarDot()
                                         Column(Modifier.padding(start = 8.dp)) {
-                                            Text("正在听单中", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Green)
-                                            Text("保持手机畅通，留心语音播报", color = Muted, fontSize = 12.sp)
+                                            Text("正在听单中", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = if (nightCockpit) CockpitAccent else Green)
+                                            Text("保持手机畅通，留心语音播报", color = secondaryInk, fontSize = 12.sp)
                                         }
                                     }
                                     if (!positionStatus.startsWith("已定位")) {
@@ -613,6 +628,7 @@ fun ConnectedHome(
                 }
             }
         }
+    }
     }
 }
 

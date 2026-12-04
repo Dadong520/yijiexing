@@ -446,8 +446,36 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
     }
     if (driver != null)
       Panel("司机与车辆") {
-        Text("${driver.text("name")} · ${driver.text("plate")}", fontWeight = FontWeight.Bold)
-        KV("车型", driver.text("vehicleModel", "体验车辆"))
+        Row(
+          Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PlateBadge(driver.text("plate"))
+            Text(
+              "${driver.text("vehicleModel", "体验车辆")} · ${driver.text("name")}",
+              fontSize = TypeScale.Body,
+              fontWeight = FontWeight.SemiBold,
+              color = Ink,
+            )
+          }
+          Box(
+            Modifier
+              .size(44.dp)
+              .clip(CircleShape)
+              .background(BrandSoft),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              driver.text("name", "司").take(1),
+              color = BrandStrong,
+              fontSize = 17.sp,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+        }
+        TripStageStepper(stage, Modifier.padding(vertical = 4.dp))
         KV("司机联系方式", driver.text("mobileMasked", "未提供"))
         // Icon + label pills, two per row, each a full 48dp target.
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap.S)) {
