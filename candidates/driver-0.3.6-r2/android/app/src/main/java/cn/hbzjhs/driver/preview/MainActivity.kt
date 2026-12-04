@@ -514,126 +514,123 @@ private fun ConnectedApp(store: ConnectedStore, state: DriverState) {
     val chromeHidden = mapChrome.hiddenFor(mapScope)
     Box(Modifier.fillMaxSize().background(Page), contentAlignment = Alignment.TopCenter) {
         CompositionLocalProvider(LocalMapChromeHost provides mapChrome) {
-            val tripPage = state.loggedIn && route.startsWith("detail:")
-            Column(Modifier.widthIn(max = 650.dp).fillMaxSize()) {
-                // Reserve space above trip content so messages cannot cover navigation or actions.
-                if (tripPage) SnackbarHost(snackbar, Modifier.fillMaxWidth())
-                Scaffold(
-                    Modifier.fillMaxWidth().weight(1f),
-                    containerColor = Page,
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    snackbarHost = { if (!tripPage) SnackbarHost(snackbar) },
-                    bottomBar = {
-                        if (state.loggedIn && route == "root" && !chromeHidden)
-                            NavigationBar(
-                                modifier = Modifier.heightIn(min = 72.dp),
-                                containerColor = Color.White,
-                                tonalElevation = 0.dp,
-                                windowInsets = WindowInsets(0, 0, 0, 0),
-                            ) {
-                                listOf(
-                                        "听单" to "home",
-                                        "订单" to "orders",
-                                        "钱包" to "wallet",
-                                        "我的" to "profile",
-                                    )
-                                    .forEachIndexed { i, (label, icon) ->
-                                        NavigationBarItem(
-                                            tab == i,
-                                            { tab = i },
-                                            icon = { Glyph(icon, if (tab == i) Green else Muted, Modifier.size(24.dp)) },
-                                            label = { Text(label, fontSize = 13.sp, lineHeight = 20.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Medium) },
-                                            colors =
-                                                NavigationBarItemDefaults.colors(
-                                                    indicatorColor = Pale,
-                                                    selectedTextColor = Green,
-                                                    unselectedTextColor = Muted,
-                                                ),
-                                        )
-                                    }
-                            }
-                    },
-                ) { padding ->
-                    Box(Modifier.fillMaxSize().padding(padding)) {
-                        if (!initialized)
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator()
-                            }
-                        else if (!state.loggedIn) LocalLogin(store)
-                        else
-                            holder.SaveableStateProvider(if (route == "root") "root-$tab" else route) {
-                                when {
-                                    route == "root" ->
-                                        when (tab) {
-                                            0 ->
-                                                ConnectedHome(store, state, ::navigate, ::startListening, ::grabOrder)
-                                            1 -> ConnectedOrders(state, ::navigate, orderFilter) { orderFilter = it }
-                                            2 -> ConnectedWallet(store, state, ::navigate)
-                                            else ->
-                                                ConnectedProfile(
-                                                    store,
-                                                    state,
-                                                    ::navigate,
-                                                    { tab = 1 },
-                                                    { tab = 2 },
-                                                )
-                                        }
-                                    route.startsWith("benefits") ->
-                                        MembershipEntry(route, store, ::back, ::navigate, ::message)
-                                    route.startsWith("detail:") -> {
-                                        val id = route.substringAfter(':')
-                                        val order = state.orders.find { it.id == id }
-                                        if (order == null) InfoPage("订单不存在", ::back, "请返回订单列表重新选择。")
-                                        else
-                                            ConnectedTrip(
-                                                order,
-                                                store,
-                                                ::back,
-                                                ::navigate,
-                                                onCancel = {
-                                                    cancelReason = ""
-                                                    cancelOther = ""
-                                                    cancelScopeValue = CancelScopes.open(driverAccount(store.payload.value), store.state.value.orders.firstOrNull { it.id == id })?.encode()
-                                                },
-                                                onMessage = ::message,
-                                                onHome = { navigate("home") },
-                                                navigating = navOwner != null && navOwner.orderId == id && navOwner.account == account,
-                                                onNavigate = ::openNavigation,
-                                                onExitNavigation = { navOwnerValue = null },
-                                                onGrab = ::grabOrder,
-                                                onWithdraw = {
-                                                    cancelReason = ""
-                                                    cancelOther = ""
-                                                    cancelScopeValue = CancelScopes.open(driverAccount(store.payload.value), store.state.value.orders.firstOrNull { it.id == id })?.encode()
-                                                },
-                                            )
-                                    }
-                                    route.startsWith("bid:") -> {
-                                        val id = route.substringAfter(':')
-                                        val order = state.orders.find { it.id == id }
-                                        if (order != null)
-                                            ConnectedBid(order, store, ::back) {
-                                                if (stack.last() == "bid:$id")
-                                                    stack = stack.dropLast(1) + "detail:$id"
-                                            }
-                                        else InfoPage("订单不存在", ::back, "请刷新订单列表。")
-                                    }
-                                    route == "negotiate" ->
-                                        ConnectedNegotiation(store, ::back) { id ->
-                                            if (stack.last() == "negotiate")
-                                                stack = stack.dropLast(1) + "detail:$id"
-                                        }
-                                    route == "settings" ->
-                                        ConnectedSettings(store, state, ::back, ::message, ::navigate)
-                                    route == "heat" -> ConnectedHeat(store, ::back)
-                                    route == "notifications" ->
-                                        ConnectedNotifications(store, ::back, ::navigate)
-                                    else -> BusinessEntry(route, store, ::back, ::navigate, ::message)
-                                }
+        Scaffold(
+            Modifier.fillMaxSize().widthIn(max = 650.dp),
+            containerColor = Page,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            // Reserve space above the trip instead of overlaying its fixed actions.
+            topBar = { if (route.startsWith("detail:")) SnackbarHost(snackbar) },
+            snackbarHost = { if (!route.startsWith("detail:")) SnackbarHost(snackbar) },
+            bottomBar = {
+                if (state.loggedIn && route == "root" && !chromeHidden)
+                    NavigationBar(
+                        modifier = Modifier.heightIn(min = 72.dp),
+                        containerColor = Color.White,
+                        tonalElevation = 0.dp,
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                    ) {
+                        listOf(
+                                "听单" to "home",
+                                "订单" to "orders",
+                                "钱包" to "wallet",
+                                "我的" to "profile",
+                            )
+                            .forEachIndexed { i, (label, icon) ->
+                                NavigationBarItem(
+                                    tab == i,
+                                    { tab = i },
+                                    icon = { Glyph(icon, if (tab == i) Green else Muted, Modifier.size(24.dp)) },
+                                    label = { Text(label, fontSize = 13.sp, lineHeight = 20.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Medium) },
+                                    colors =
+                                        NavigationBarItemDefaults.colors(
+                                            indicatorColor = Pale,
+                                            selectedTextColor = Green,
+                                            unselectedTextColor = Muted,
+                                        ),
+                                )
                             }
                     }
-                }
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                if (!initialized)
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                else if (!state.loggedIn) LocalLogin(store)
+                else
+                    holder.SaveableStateProvider(if (route == "root") "root-$tab" else route) {
+                        when {
+                            route == "root" ->
+                                when (tab) {
+                                    0 ->
+                                        ConnectedHome(store, state, ::navigate, ::startListening, ::grabOrder)
+                                    1 -> ConnectedOrders(state, ::navigate, orderFilter) { orderFilter = it }
+                                    2 -> ConnectedWallet(store, state, ::navigate)
+                                    else ->
+                                        ConnectedProfile(
+                                            store,
+                                            state,
+                                            ::navigate,
+                                            { tab = 1 },
+                                            { tab = 2 },
+                                        )
+                                }
+                            route.startsWith("benefits") ->
+                                MembershipEntry(route, store, ::back, ::navigate, ::message)
+                            route.startsWith("detail:") -> {
+                                val id = route.substringAfter(':')
+                                val order = state.orders.find { it.id == id }
+                                if (order == null) InfoPage("订单不存在", ::back, "请返回订单列表重新选择。")
+                                else
+                                    ConnectedTrip(
+                                        order,
+                                        store,
+                                        ::back,
+                                        ::navigate,
+                                        onCancel = {
+                                            cancelReason = ""
+                                            cancelOther = ""
+                                            cancelScopeValue = CancelScopes.open(driverAccount(store.payload.value), store.state.value.orders.firstOrNull { it.id == id })?.encode()
+                                        },
+                                        onMessage = ::message,
+                                        onHome = { navigate("home") },
+                                        navigating = navOwner != null && navOwner.orderId == id && navOwner.account == account,
+                                        onNavigate = ::openNavigation,
+                                        onExitNavigation = { navOwnerValue = null },
+                                        onGrab = ::grabOrder,
+                                        onWithdraw = {
+                                            cancelReason = ""
+                                            cancelOther = ""
+                                            cancelScopeValue = CancelScopes.open(driverAccount(store.payload.value), store.state.value.orders.firstOrNull { it.id == id })?.encode()
+                                        },
+                                    )
+                            }
+                            route.startsWith("bid:") -> {
+                                val id = route.substringAfter(':')
+                                val order = state.orders.find { it.id == id }
+                                if (order != null)
+                                    ConnectedBid(order, store, ::back) {
+                                        if (stack.last() == "bid:$id")
+                                            stack = stack.dropLast(1) + "detail:$id"
+                                    }
+                                else InfoPage("订单不存在", ::back, "请刷新订单列表。")
+                            }
+                            route == "negotiate" ->
+                                ConnectedNegotiation(store, ::back) { id ->
+                                    if (stack.last() == "negotiate")
+                                        stack = stack.dropLast(1) + "detail:$id"
+                                }
+                            route == "settings" ->
+                                ConnectedSettings(store, state, ::back, ::message, ::navigate)
+                            route == "heat" -> ConnectedHeat(store, ::back)
+                            route == "notifications" ->
+                                ConnectedNotifications(store, ::back, ::navigate)
+                            else -> BusinessEntry(route, store, ::back, ::navigate, ::message)
+                        }
+                    }
             }
+        }
         }
         if (loading)
             Box(
