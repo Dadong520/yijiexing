@@ -1,0 +1,18 @@
+{
+  "candidateSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247",
+  "status": "PASS",
+  "tests": [
+    "Backend unittest 345 passed, including distribution GET and HEAD",
+    "Admin JS operations 10 and HTTP/IAP 18 passed",
+    "Admin date bucketing regression includes Shanghai midnight, previous-year and future-order exclusion",
+    "Passenger testExperienceUnitTest 94 and assembleExperience passed",
+    "Driver testExperienceUnitTest 144 and assembleExperience passed",
+    "Android official signer continuity and package identity verified against prior signed releases",
+    "Isolated Android emulator: bad passenger SHA rejected, both apps show update and progress, confirm system installer, installed versionCode 29 and 31, zero AndroidRuntime errors",
+    "GitHub project-gate exact source run 47292047372 passed",
+    "Driver listening screen: synthetic login and day–night–day toggle on isolated emulator"
+  ],
+  "androidFixture": "Same-signer test-only lower-versionCode precursor builds, local HTTPS fixture, exact experience APKs installed through system dialog. Unknown-sources permission granted on isolated emulator. No personal phone was touched.",
+  "ci": "https://github.com/Dadong520/yijiexing/actions/runs/47292047372",
+  "mainCi": "https://github.com/Dadong520/yijiexing/actions/runs/47292655472"
+}

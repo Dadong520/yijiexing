@@ -1,0 +1,17 @@
+{
+  "archives": {
+    "passenger": "1796370846748046",
+    "driver": "1796370856354530"
+  },
+  "legacy": {
+    "passenger": "1795230294215605",
+    "driver": "1795230299246364"
+  },
+  "published": {
+    "passenger": "1796370864152536",
+    "driver": "1796370871708972"
+  },
+  "manifestGeneration": "1796370881971406",
+  "oldManifestGeneration": null,
+  "archivedManifestGeneration": null
+}

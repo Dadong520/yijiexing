@@ -1,0 +1,13 @@
+{
+  "revision": "driver-demo-ui2-a92a2cc",
+  "trafficPercent": 100,
+  "tags": {
+    "ccui-qa": "driver-demo-ui2-a92a2cc",
+    "pm-map-qa": "driver-demo-ui2-a92a2cc",
+    "pmv-qa": "driver-demo-ui2-a92a2cc",
+    "pui-qa": "driver-demo-ui2-a92a2cc",
+    "user-test": "driver-demo-ui2-a92a2cc"
+  },
+  "configUnchanged": true,
+  "iamUnchanged": true
+}
