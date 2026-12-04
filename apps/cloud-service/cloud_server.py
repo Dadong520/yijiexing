@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 from common import ApiError, require, stamp
 from domain import Service
 from passenger import PASSENGER_MOBILES
-from distribution import APKUnavailable, GCSFixedAPK, INSTALL_HTML, PASSENGER_INSTALL_HTML, MAX_APK_BYTES, UNAVAILABLE_HTML
+from distribution import APKUnavailable, GCSFixedAPK, GCSFixedManifest, INSTALL_HTML, PASSENGER_INSTALL_HTML, MAX_APK_BYTES, MAX_MANIFEST_BYTES, UNAVAILABLE_HTML
 from server import Handler, ROOT
 from snapshot import GCSObject, SnapshotConflict, SnapshotCoordinator, SnapshotUnavailable
 
@@ -59,7 +59,7 @@ class CloudServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, addr, coordinator, role, access_code='', admin_token='',
-                 enabled=True, origin_allowlist=(), apk_source=None, passenger_apk_source=None):
+                 enabled=True, origin_allowlist=(), apk_source=None, passenger_apk_source=None, manifest_source=None):
         if role not in ('driver', 'admin'):
             raise ValueError('CLOUD_ROLE must be driver or admin')
         if role == 'admin' and len(admin_token) < 32:
@@ -76,6 +76,7 @@ class CloudServer(ThreadingHTTPServer):
         self.stop_event = threading.Event()
         self.apk_source = apk_source if role == 'driver' else None
         self.passenger_apk_source = passenger_apk_source if role == 'driver' else None
+        self.manifest_source = manifest_source if role == 'driver' else None
 
     def service_close(self):
         self.stop_event.set()
@@ -91,10 +92,34 @@ class CloudHandler(Handler):
         self.dispatch()
 
     def distribution(self, path):
-        if self.server.role != 'driver' or self.command not in ('GET', 'HEAD') or path not in ('/download', '/download.apk', '/download-passenger', '/download-passenger.apk'):
+        if self.server.role != 'driver' or self.command not in ('GET', 'HEAD') or path not in ('/download', '/download.apk', '/download-passenger', '/download-passenger.apk', '/download-manifest.json'):
             return Handler.send(self, 404, {'code': 404, 'message': '下载入口不存在'})
         if urlparse(self.path).query:
             return Handler.send(self, 400, {'code': 400, 'message': '下载入口不接受文件路径或地址参数'})
+        if path == '/download-manifest.json':
+            try:
+                source = self.server.manifest_source
+                if source is None:
+                    raise APKUnavailable('no manifest object configured')
+                body = source.read()
+                if not isinstance(body, bytes) or not 0 < len(body) <= MAX_MANIFEST_BYTES:
+                    raise APKUnavailable('manifest outside size limit')
+            except Exception as exc:
+                sys.stderr.write(f'[{stamp()}] manifest unavailable: {type(exc).__name__}\n')
+                if self.command == 'HEAD':
+                    self.send_response(404); self.send_header('Content-Length', '0'); self.end_headers()
+                    return
+                return Handler.send(self, 404, {'code': 404, 'message': '版本清单暂不可用'})
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            self.end_headers()
+            if self.command != 'HEAD':
+                self.wfile.write(body)
+            return
         passenger = path.startswith('/download-passenger')
         if path in ('/download', '/download-passenger'):
             body = (PASSENGER_INSTALL_HTML if passenger else INSTALL_HTML).encode()
@@ -240,10 +265,10 @@ class CloudHandler(Handler):
 def make_cloud_server(remote, db_path, port=8080, role='driver', access_code='', admin_token='',
                       allowed_mobiles=('13800000001', '13800000002', '13800000003'),
                       enabled=True, host='127.0.0.1', max_bytes=32 * 1024 * 1024,
-                      origin_allowlist=(), apk_source=None, allowed_passenger_mobiles=PASSENGER_MOBILES, passenger_apk_source=None):
+                      origin_allowlist=(), apk_source=None, allowed_passenger_mobiles=PASSENGER_MOBILES, passenger_apk_source=None, manifest_source=None):
     coordinator = SnapshotCoordinator(remote, db_path,
         lambda path: CloudService(path, allowed_mobiles, allowed_passenger_mobiles), max_bytes)
-    return CloudServer((host, port), coordinator, role, access_code, admin_token, enabled, origin_allowlist, apk_source, passenger_apk_source)
+    return CloudServer((host, port), coordinator, role, access_code, admin_token, enabled, origin_allowlist, apk_source, passenger_apk_source, manifest_source)
 
 
 def main():
@@ -265,7 +290,8 @@ def main():
         max_bytes=int(os.environ.get('MAX_SNAPSHOT_BYTES', str(32 * 1024 * 1024))),
         origin_allowlist=tuple(filter(None, os.environ.get('DEMO_ALLOWED_ORIGINS', '').split(','))),
         apk_source=GCSFixedAPK(remote.bucket) if role == 'driver' else None,
-        passenger_apk_source=GCSFixedAPK(remote.bucket, passenger=True) if role == 'driver' else None)
+        passenger_apk_source=GCSFixedAPK(remote.bucket, passenger=True) if role == 'driver' else None,
+        manifest_source=GCSFixedManifest(remote.bucket) if role == 'driver' else None)
     def stop(_signum, _frame):
         server.stop_event.set()
         threading.Thread(target=server.shutdown, daemon=True).start()

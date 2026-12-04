@@ -288,10 +288,10 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
               Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("预计", fontSize = TypeScale.Caption, color = Muted)
-                Text("¥${money(estimatedPayable)}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = BrandStrong)
+                Text("预计", fontSize = TypeScale.Caption, color = Muted, modifier = Modifier.padding(bottom = 2.dp))
+                FareAmountText(money(estimatedPayable), color = Ink, majorSizeSp = 22f)
               }
               Text(
                 when {
@@ -301,7 +301,8 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
                   else -> "运价¥${money(preview.tripFare)}${if (preview.serviceFee > 0) " + 服务¥${money(preview.serviceFee)}" else ""}"
                 },
                 fontSize = 11.sp,
-                color = if (discount > 0) Warm else Muted,
+                fontWeight = if (discount > 0) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (discount > 0) AccentOrange else Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
@@ -433,39 +434,63 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
           }
           // The route reads top to bottom as the trip runs: pickup, stops, destination.
           Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             color = Color.White,
-            border = BorderStroke(1.dp, Line),
+            shadowElevation = 2.dp,
+            border = BorderStroke(0.5.dp, CardBorderSubtle),
             modifier = Modifier.fillMaxWidth().onGloballyPositioned { c ->
               routeBottom = with(density) { (c.positionInParent().y + c.size.height).toDp() }
             },
           ) {
-            Column(Modifier.padding(start = 12.dp, end = 8.dp)) {
-              AddressRow(
-                "上车点",
-                origin.ifBlank {
-                  // Without permission or with location off, say so instead of waiting for a fix forever.
-                  if (position == null && ("权限" in gpsStatus || "关闭" in gpsStatus)) "未获取手机定位（$gpsStatus），点此选择上车点"
-                  else if (position == null) "正在获取手机定位…（可点此选择上车点）"
-                  else if ((position?.time ?: 0L) <= gpsFloor) "正在重新定位，等待新的手机定位…（可点此选择上车点）"
-                  else "点此选择上车点"
-                },
-                placeholder = origin.isBlank(),
-                pinKind = RoutePinKind.ORIGIN,
-              ) { openEditor("origin") }
-              HorizontalDivider(Modifier.padding(start = 32.dp), color = DividerTone)
-              if (stops.isNotEmpty()) {
-                AddressRow("途经点 · ${stops.size}/2 · 点此修改", stops.joinToString("  →  "), pinKind = RoutePinKind.WAYPOINT) { openEditor("destination") }
-                HorizontalDivider(Modifier.padding(start = 32.dp), color = DividerTone)
-              }
-              AddressRow(
-                "目的地",
-                destination.ifBlank { "点此选择目的地，可添加途经点" },
-                emphasize = true,
-                placeholder = destination.isBlank(),
-                pinKind = RoutePinKind.DESTINATION,
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              Box(
+                Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(SurfaceMuted)
+                  .padding(horizontal = 10.dp),
               ) {
-                openEditor("destination")
+                AddressRow(
+                  "上车点",
+                  origin.ifBlank {
+                    // Without permission or with location off, say so instead of waiting for a fix forever.
+                    if (position == null && ("权限" in gpsStatus || "关闭" in gpsStatus)) "未获取手机定位（$gpsStatus），点此选择上车点"
+                    else if (position == null) "正在获取手机定位…（可点此选择上车点）"
+                    else if ((position?.time ?: 0L) <= gpsFloor) "正在重新定位，等待新的手机定位…（可点此选择上车点）"
+                    else "点此选择上车点"
+                  },
+                  placeholder = origin.isBlank(),
+                  pinKind = RoutePinKind.ORIGIN,
+                ) { openEditor("origin") }
+              }
+              if (stops.isNotEmpty()) {
+                Box(
+                  Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SkySoft.copy(alpha = 0.55f))
+                    .padding(horizontal = 10.dp),
+                ) {
+                  AddressRow("途经点 · ${stops.size}/2 · 点此修改", stops.joinToString("  →  "), pinKind = RoutePinKind.WAYPOINT) { openEditor("destination") }
+                }
+              }
+              Box(
+                Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(AccentSoft)
+                  .border(1.dp, AccentLine, RoundedCornerShape(14.dp))
+                  .padding(horizontal = 10.dp, vertical = 2.dp),
+              ) {
+                AddressRow(
+                  "目的地",
+                  destination.ifBlank { "点此选择目的地，可添加途经点" },
+                  emphasize = true,
+                  placeholder = destination.isBlank(),
+                  pinKind = RoutePinKind.DESTINATION,
+                ) {
+                  openEditor("destination")
+                }
               }
             }
           }

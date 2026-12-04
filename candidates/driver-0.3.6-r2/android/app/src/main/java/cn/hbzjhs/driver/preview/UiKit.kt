@@ -3,6 +3,7 @@ package cn.hbzjhs.driver.preview
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.*
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -41,14 +42,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Green = Color(0xFF00796E)
-val Ink = Color(0xFF0F1B2A)
-val Muted = Color(0xFF4B5B6B)
-// Soft brand tint only for small selected states; near-white page behind white cards.
-val Pale = Color(0xFFEAF5F3)
-val Page = Color(0xFFEEF2F5)
-val Line = Color(0xFFDDE3E9)
-val Orange = Color(0xFFB45309)
+val Green = Color(0xFF00897B)
+val Ink = Color(0xFF0F172A)
+val Muted = Color(0xFF475569)
+// Soft brand tint only for small selected states; clean airy canvas behind Level 1 cards.
+val Pale = Color(0xFFE6F7F5)
+val Page = Color(0xFFF4F6F9)
+val Line = Color(0xFFE2E8F0)
+val Orange = Color(0xFFF97316)
 
 @Composable
 fun NativeTheme(large: Boolean = false, content: @Composable () -> Unit) {
@@ -356,13 +357,15 @@ fun Pill(text: String, color: Color = Green, bg: Color = Pale) {
 
 @Composable
 fun SheetCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    // Crisp white card over cool-grey Page backdrop with subtle elevation.
+    val dark = LocalDriverCockpitDark.current
+    // Level 1 surface: airy white card (or deep slate cockpit card) with soft diffused elevation.
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = Color.White,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Line),
-        shadowElevation = 1.dp
+        color = if (dark) CockpitSurface else Color.White,
+        contentColor = if (dark) CockpitInk else Ink,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(0.5.dp, if (dark) CockpitBorder else CardBorderSubtle),
+        shadowElevation = if (dark) 0.dp else 2.dp
     ) {
         Column(Modifier.padding(horizontal = Gap.L, vertical = Gap.M), content = content)
     }
@@ -375,17 +378,18 @@ object DriverButtonSize {
     val Corner = 14.dp
 }
 
-private val PrimaryBrush = Brush.horizontalGradient(listOf(Green, GreenStrong))
+private val PrimaryBrush = Brush.linearGradient(listOf(GreenVibrant, Green, GreenStrong))
+private val GrabOrangeBrush = Brush.linearGradient(listOf(Color(0xFFFB923C), AccentOrange, AccentDeep))
 
 @Composable
 fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    // The page's one primary action: a quiet teal sweep with a soft shadow; disabled turns neutral.
+    // The page's one primary action: Emerald Teal sweep with soft shadow; disabled turns neutral.
     val shape = RoundedCornerShape(DriverButtonSize.Corner)
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = DriverButtonSize.Primary)
-            .then(if (enabled) Modifier.shadow(3.dp, shape, ambientColor = Green, spotColor = Green) else Modifier)
+            .then(if (enabled) Modifier.shadow(6.dp, shape, ambientColor = Green, spotColor = Green) else Modifier)
             .clip(shape)
             .background(if (enabled) PrimaryBrush else SolidColor(SurfaceMuted))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -399,6 +403,77 @@ fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean
             textAlign = TextAlign.Center,
             fontWeight = FontWeight.Bold,
             color = if (enabled) Color.White else DisabledText,
+        )
+    }
+}
+
+/** 5 秒竞抢融合按钮：倒计时进度直接融合在活力琥珀橙按钮内部，兼顾紧迫感与防误触。 */
+@Composable
+fun GrabCountdownButton(
+    label: String,
+    progress: Float?,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(DriverButtonSize.Corner)
+    val fillFraction = (progress ?: 1f).coerceIn(0f, 1f)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = DriverButtonSize.Primary)
+            .then(if (enabled) Modifier.shadow(6.dp, shape, ambientColor = AccentOrange, spotColor = AccentOrange) else Modifier)
+            .clip(shape)
+            .background(if (enabled) Color(0xFF1E293B) else SurfaceMuted)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (enabled || progress != null) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .fillMaxWidth(fillFraction)
+                    .align(Alignment.CenterStart)
+                    .background(if (enabled) GrabOrangeBrush else PrimaryBrush)
+            )
+        }
+        Text(
+            text = label,
+            fontSize = DriverType.Body,
+            lineHeight = 20.sp,
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (enabled || progress != null) Color.White else DisabledText,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+    }
+}
+
+/** 听单态动态呼吸指示点：翡翠青柔光外圈脉冲扩散。 */
+@Composable
+fun ListeningRadarDot(modifier: Modifier = Modifier) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "radar")
+    val pulse by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1.0f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(1400),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
+        ),
+        label = "radarPulse",
+    )
+    Box(modifier.size(22.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size((10f + 12f * pulse).dp)
+                .clip(CircleShape)
+                .background(GreenVibrant.copy(alpha = (1f - pulse) * 0.55f)),
+        )
+        Box(
+            Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(Green),
         )
     }
 }
@@ -725,10 +800,11 @@ fun OrderCard(
             if (order.stage == Stage.AVAILABLE) {
                 Text(
                     if (order.destinationPending) "费用待定" else "¥${money(order.fare)}",
-                    fontSize = DriverType.Page,
-                    lineHeight = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Ink
+                    fontSize = 22.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = AccentDeep,
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                 )
             } else {
                 OrderStatusIndicator(order)
@@ -759,6 +835,7 @@ fun OrderCard(
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = Ink,
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
         }
@@ -766,33 +843,23 @@ fun OrderCard(
         order.cancelFeeDisplay().text?.let { Text(it, color = Muted, fontSize = 12.sp, lineHeight = 16.sp) }
         if (!competitionHint.isNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
-            Column(
-                Modifier
+            Text(
+                competitionHint,
+                color = if (competitionProgress != null) AccentDeep else Muted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (competitionProgress != null) Pale else SurfaceMuted)
+                    .background(if (competitionProgress != null) AccentSoft else SurfaceMuted)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text(
-                    competitionHint,
-                    color = if (competitionProgress != null) GreenStrong else Muted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (competitionProgress != null) {
-                    LinearProgressIndicator(
-                        progress = { competitionProgress.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                        color = Green,
-                        trackColor = Color.White,
-                    )
-                }
-            }
+            )
         }
         Spacer(Modifier.height(8.dp))
         if (action == null && order.stage != Stage.AVAILABLE)
             BusinessOutlinedButton(onClick = onClick, enabled = actionEnabled, modifier = Modifier.fillMaxWidth()) { Text("查看详情") }
+        else if (order.stage == Stage.AVAILABLE && order.kind != OrderKind.BID)
+            GrabCountdownButton(action ?: "立即抢单", progress = competitionProgress, enabled = actionEnabled, onClick = onClick)
         else PrimaryButton(action ?: "查看详情", enabled = actionEnabled, onClick = onClick)
     }
 }

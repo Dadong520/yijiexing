@@ -4,7 +4,9 @@ from typing import Iterable
 
 APK_OBJECT = 'distribution/yijiexing-cloud.apk'
 PASSENGER_APK_OBJECT = 'distribution/yijiexing-passenger.apk'
+MANIFEST_OBJECT = 'distribution/manifest.json'
 MAX_APK_BYTES = 128 * 1024 * 1024
+MAX_MANIFEST_BYTES = 64 * 1024
 CHUNK_BYTES = 1024 * 1024
 
 
@@ -16,6 +18,33 @@ class APKUnavailable(Exception):
 class APKStream:
     size: int
     chunks: Iterable[bytes]
+
+
+class GCSFixedManifest:
+    def __init__(self, bucket, object_name=MANIFEST_OBJECT):
+        self.bucket = bucket
+        self.object_name = object_name
+
+    def read(self):
+        import json
+        try:
+            blob = self.bucket.blob(self.object_name)
+            blob.reload(timeout=8, retry=None)
+            size = int(blob.size)
+            generation = int(blob.generation)
+            if not 0 < size <= MAX_MANIFEST_BYTES:
+                raise APKUnavailable('manifest outside size limit')
+            raw = blob.download_as_bytes(start=0, end=size - 1, if_generation_match=generation, timeout=10, retry=None)
+            if not isinstance(raw, bytes) or len(raw) != size:
+                raise APKUnavailable('incomplete manifest')
+            parsed = json.loads(raw.decode('utf-8'))
+            if not isinstance(parsed, dict):
+                raise APKUnavailable('manifest must be a JSON object')
+            return raw
+        except APKUnavailable:
+            raise
+        except Exception as exc:
+            raise APKUnavailable('manifest object unavailable') from exc
 
 
 class GCSFixedAPK:

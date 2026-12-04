@@ -1,41 +1,55 @@
 package cn.hbzjhs.driver.preview
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// CCUI-20261029-01 shared visual tokens; presentation only.
-val GreenStrong = Color(0xFF005F56)
-val ControlOutline = Color(0xFF71818C)
-val Sky = Color(0xFF0369A1)
+// Design System v2.0: Emerald Teal + Amber Spark + Night Cockpit Mode (presentation only).
+val GreenStrong = Color(0xFF00695C)
+val GreenVibrant = Color(0xFF00A896)
+val AccentOrange = Color(0xFFF97316)
+val AccentSoft = Color(0xFFFFF3E8)
+val AccentDeep = Color(0xFFEA580C)
+val CardBorderSubtle = Color(0xFFEEF2F6)
+val ControlOutline = Color(0xFF94A3B8)
+val Sky = Color(0xFF0284C7)
 val SkySoft = Color(0xFFE0F2FE)
-val Warm = Color(0xFFB45309)
-val WarmSoft = Color(0xFFFFF4E5)
+val Warm = Color(0xFFD97706)
+val WarmSoft = Color(0xFFFEF9E7)
 val Violet = Color(0xFF6D28D9)
-val VioletSoft = Color(0xFFF1EBFE)
-val Success = Color(0xFF1B7A3E)
-val SuccessSoft = Color(0xFFEBFAF1)
-val Danger = Color(0xFFB42318)
-val DangerSoft = Color(0xFFFDECEA)
-// RIDEC-20261031-01, shared with the passenger app: white surfaces, hairlines instead of shadows,
-// neutral fills for secondary actions and monochrome list icons.
+val VioletSoft = Color(0xFFF5F3FF)
+val Success = Color(0xFF16A34A)
+val SuccessSoft = Color(0xFFECFDF3)
+val Danger = Color(0xFFDC2626)
+val DangerSoft = Color(0xFFFEF2F2)
 /** Card edges and list dividers. */
-val Hairline = Color(0xFFEDF0F2)
+val Hairline = Color(0xFFE8EEF3)
 /** Neutral fill for secondary buttons, segmented tracks and icon wells. */
-val SurfaceMuted = Color(0xFFF2F4F6)
+val SurfaceMuted = Color(0xFFF7F9FC)
 /** Monochrome list icons, so colour is left for state and the one primary action. */
-val IconTone = Color(0xFF5B6773)
+val IconTone = Color(0xFF475569)
 /** Disabled text that stays readable on [SurfaceMuted]. */
-val DisabledText = Color(0xFF6B7682)
+val DisabledText = Color(0xFF64748B)
 
-// UIFC-20261102-01 supporting accents, same values as the passenger app: muted, AA-contrast,
-// only for icons, tiles, empty-state art and the membership/wallet cards; teal stays primary.
+// Supporting accents, same values as the passenger app: muted, AA-contrast.
 val Indigo = Color(0xFF4338CA)
-val IndigoSoft = Color(0xFFEEF0FF)
+val IndigoSoft = Color(0xFFEEF2FF)
 val Rose = Color(0xFFBE185D)
-val RoseSoft = Color(0xFFFDEEF5)
-val Gold = Color(0xFFA16207)
-val GoldSoft = Color(0xFFFEF7E0)
-/** Faint teal wash behind hero blocks; never used for text. */
-val BrandMist = Color(0xFFF4FAF9)
+val RoseSoft = Color(0xFFFDF2F8)
+val Gold = Color(0xFFB45309)
+val GoldSoft = Color(0xFFFEF9E7)
+/** Faint teal page wash behind hero blocks; never used for text. */
+val BrandMist = Color(0xFFF2FBF9)
+
+// Driver Dark Cockpit Mode (anti-glare night driving palette).
+val CockpitCanvas = Color(0xFF0B131E)
+val CockpitSurface = Color(0xFF132030)
+val CockpitElevated = Color(0xFF1B2C40)
+val CockpitBorder = Color(0xFF24384F)
+val CockpitInk = Color(0xFFF8FAFC)
+val CockpitMuted = Color(0xFF94A3B8)
+val CockpitAccent = Color(0xFF14B8A6)
+
+val LocalDriverCockpitDark = compositionLocalOf { false }
 
 /** Module accent for menu/tile icons: tint to soft background. Each module keeps one hue. */
 fun moduleAccent(icon: String): Pair<Color, Color> = when (icon) {

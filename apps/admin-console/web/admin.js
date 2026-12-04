@@ -4,7 +4,7 @@ const money=v=>'¥'+(Number(v||0)/100).toFixed(2), pretty=v=>esc(JSON.stringify(
 let session='',state={},page='overview',query='',status='',pageNo=1,loading=false;
 const pages=[['overview','◈','经营概览'],['statistics','▥','经营报表'],['cancellations','▧','取消订单记录'],['refunds','¥','模拟退款记录'],['orders','▤','订单管理'],['orderSettlementsAdmin','¥','订单分账记录'],['drivers','♙','司机与车辆'],['passengers','♧','乘客管理'],['payments','¥','模拟账务'],['support','◇','评价投诉反馈'],['tariffsAdmin','⚙','区域运价管理'],['serviceFeesAdmin','¥','区域服务费管理'],['companySplitAccountsAdmin','¥','公司分账账户管理'],['companySplitLedgerAdmin','≡','公司分账账户明细'],['configs','⚙','城市与会员'],['operationDrafts','▦','历史草稿与人工记录'],['announcementsAdmin','◉','公告管理'],['companySupportAdmin','☎','公司与客服电话'],['passengerFeaturesAdmin','☷','乘客端功能配置'],['qualificationExpiryAdmin','♧','资质到期提醒'],['heatmapAdmin','◉','热力图阈值设置'],['driverWalletsAdmin','¥','司机钱包明细'],['driverDailyAdmin','¥','司机每日余额统计'],['serviceScoreRuleAdmin','★','服务分规则配置'],['serviceScoreStatsAdmin','♙','司机服务分统计'],['serviceScoreEntriesAdmin','≡','服务分明细记录'],['invoicesAdmin','▤','开票记录'],['invoiceReissuesAdmin','▤','发票重开申请'],['techInvoicesAdmin','¥','技术服务费开票'],['couponPoolAdmin','¥','优惠券资金池'],['couponCreateAdmin','★','制作优惠券'],['newUserCouponAdmin','♧','新用户注册'],['referralsAdmin','◈','拉新活动'],['pointsMallAdmin','★','积分商城'],['users','♙','账号与权限'],['audit','≡','操作日志']];
 const labels={AVAILABLE:'待接单',WAIT_CONTINUE:'等待乘客继续叫车',BID_SENT:'已报价',PREPAY:'待预付',RESERVED:'预约待出发',PICKUP:'接驾中',ARRIVED:'已到达',TRIP:'行程中',WAIT_PAY:'待付款',DONE:'已完成',CANCELLED:'已取消',PENDING:'待处理',APPROVED:'已通过',REJECTED:'已驳回',SUCCESS:'模拟支付成功',FAILED:'失败',UNPAID:'未支付',REFUNDED:'已模拟退款',PROCESSING:'处理中',REPLIED:'已回复',RESOLVED:'已处理',STANDARD:'即时用车',BID:'竞价用车',SIMULATED:'模拟',NEGOTIATED:'线下议价',OFFERED:'已报价，待乘客确认',DISPUTED:'乘客提出价格异议',ACCEPTED:'乘客已确认报价',ACTIVE:'启用',DISABLED:'禁用',WAIT_FIRST_APPROVAL:'待一级审批',WAIT_SECOND_APPROVAL:'待二级审批',WAIT_APPROVAL:'待审批',SCHEDULED:'定时待生效',APPLIED:'已生效',SKIPPED:'已跳过',READY:'待下发',RECORDED:'已记录',SANDBOX_APPROVED:'模拟审核通过',SIMULATED_ISSUED:'模拟已开具',RED_FLUSHED:'已冲红',NOT_ISSUED:'待开具',SIGNED:'已签约(模拟)',UNSIGNED:'未签约',REWARDED:'已奖励',NO_RULE:'未启用规则',LIMIT_REACHED:'已达上限',UNUSED:'未使用',LOCKED:'订单占用',USED:'已使用',EXPIRED:'已过期',WARNING:'不足预警',FUSE:'熔断停领',PAID:'已结清'};
-const label=v=>labels[v]||v||'—', badge=v=>`<span class="badge ${['DONE','SUCCESS','APPROVED','RESOLVED','REPLIED','ACTIVE','SIMULATED_ISSUED','SIGNED','REWARDED','UNUSED','PAID'].includes(v)?'good':['FAILED','REJECTED','DISABLED','RED_FLUSHED','FUSE'].includes(v)?'bad':['PENDING','WAIT_PAY','PREPAY','UNSIGNED','NOT_ISSUED','WARNING','LOCKED','NO_RULE','LIMIT_REACHED'].includes(v)?'warn':''}">${esc(label(v))}</span>`;
+const label=v=>labels[v]||v||'—', badge=v=>`<span class="badge ${['DONE','SUCCESS','APPROVED','RESOLVED','REPLIED','ACTIVE','SIMULATED_ISSUED','SIGNED','REWARDED','UNUSED','PAID'].includes(v)?'good':['FAILED','REJECTED','DISABLED','RED_FLUSHED','FUSE'].includes(v)?'bad':['PENDING','WAIT_PAY','PREPAY','UNSIGNED','NOT_ISSUED','WARNING','LOCKED','NO_RULE','LIMIT_REACHED'].includes(v)?'warn':''}"><span class="badge-dot" aria-hidden="true"></span>${esc(label(v))}</span>`;
 function toast(msg){$('#toast').textContent=msg;$('#toast').style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').style.opacity=0,5000)}
 async function api(path,body){const r=await backendFetch('/api/local/admin/v2/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Admin-Session':session},body:body?JSON.stringify(body):undefined});if(r.status===401&&path!=='login'){session='';state={};queryViews.clear();$('#app').hidden=true;$('#login').hidden=false;$('#loginError').textContent='管理会话已失效，请重新登录';throw Error('管理会话已失效，请重新登录')}let j;try{j=await r.json()}catch(e){if(isConnectionError(e))throw connectionError(e);throw Error('服务返回异常，请确认本机入口与云服务已启动后重试')}if(!r.ok||j.code!==0){const e=Error((r.status===403?'权限不足：':'')+(j.message||`请求失败 (${r.status})`));e.status=r.status;throw e;}return j.data}
 function fail(e){$('#error').hidden=false;$('#error').textContent=e.message;toast(e.message)}
@@ -693,11 +693,97 @@ function overview() {
         : esc(String(totalPassengersCount)) + ' 人'
   };
 
+  // 原生 SVG 近 7 日订单趋势面积图 + 状态环形图
+  var trendSvgHtml = '<div class="empty">暂无近 7 日订单趋势数据</div>';
+  var donutHtml = '<div class="empty">暂无订单状态占比数据</div>';
+  if (ordersLoaded && orders.length > 0) {
+    var nowMs = Date.now();
+    var fullDateOptions = { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Shanghai' };
+    var dayBuckets = [];
+    for (var di = 6; di >= 0; di--) {
+      var dObj = new Date(nowMs - di * 86400000);
+      var key = dObj.toLocaleDateString('zh-CN', fullDateOptions);
+      dayBuckets.push({ key: key, label: key.slice(5), count: 0 });
+    }
+    orders.forEach(function (o) {
+      if (!o || !o.createdAt) return;
+      var ts = new Date(o.createdAt).getTime();
+      if (!Number.isFinite(ts) || ts > nowMs) return;
+      var k = new Date(ts).toLocaleDateString('zh-CN', fullDateOptions);
+      for (var bi = 0; bi < dayBuckets.length; bi++) {
+        if (dayBuckets[bi].key === k) {
+          dayBuckets[bi].count++;
+          break;
+        }
+      }
+    });
+    var maxBucket = Math.max.apply(null, dayBuckets.map(function (b) { return b.count; }).concat([1]));
+    var pts = dayBuckets.map(function (b, idx) {
+      var x = 28 + idx * 60;
+      var y = Math.round(104 - (b.count / maxBucket) * 76);
+      return { x: x, y: y, key: b.label, count: b.count };
+    });
+    var lineD = pts.map(function (p, i) { return (i === 0 ? 'M ' : 'L ') + p.x + ' ' + p.y; }).join(' ');
+    var areaD = lineD + ' L ' + pts[pts.length - 1].x + ' 108 L ' + pts[0].x + ' 108 Z';
+    trendSvgHtml =
+      '<svg viewBox="0 0 420 136" style="width:100%;height:auto;display:block">' +
+      '<defs><linearGradient id="ovAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#00a896" stop-opacity="0.28"/><stop offset="100%" stop-color="#00a896" stop-opacity="0.01"/>' +
+      '</linearGradient></defs>' +
+      '<line x1="20" y1="28" x2="402" y2="28" stroke="#f1f5f9" stroke-width="1"/>' +
+      '<line x1="20" y1="68" x2="402" y2="68" stroke="#f1f5f9" stroke-width="1"/>' +
+      '<line x1="20" y1="108" x2="402" y2="108" stroke="#e2e8f0" stroke-width="1"/>' +
+      '<path d="' + areaD + '" fill="url(#ovAreaGrad)"/>' +
+      '<path d="' + lineD + '" fill="none" stroke="#00897b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+      pts.map(function (p) {
+        return '<circle cx="' + p.x + '" cy="' + p.y + '" r="3.8" fill="#ffffff" stroke="#00897b" stroke-width="2.2"><title>' + esc(p.key) + '：' + p.count + ' 单</title></circle>' +
+          '<text x="' + p.x + '" y="126" text-anchor="middle" font-size="11" fill="#64748b">' + esc(p.key) + '</text>';
+      }).join('') +
+      '</svg>';
+
+    var totalLen = orders.length;
+    var doneN = Number(doneCount) || 0;
+    var activeN = (Number(inTransitCount) || 0) + (Number(waitPayCount) || 0);
+    var cancelN = Number(cancelledCount) || 0;
+    var otherN = Math.max(0, totalLen - doneN - activeN - cancelN);
+    var circ = 251.3;
+    var segs = [
+      { name: '已完成', count: doneN, color: '#00897b' },
+      { name: '进行/待付', count: activeN, color: '#f97316' },
+      { name: '已取消', count: cancelN, color: '#dc2626' },
+      { name: '待接/预约', count: otherN, color: '#3b82f6' }
+    ];
+    var offset = 0;
+    var circles = segs.map(function (sg) {
+      var len = totalLen ? (sg.count / totalLen) * circ : 0;
+      var html = len > 0
+        ? '<circle cx="55" cy="55" r="40" fill="none" stroke="' + sg.color + '" stroke-width="13" stroke-dasharray="' + len.toFixed(1) + ' ' + circ + '" stroke-dashoffset="' + (-offset).toFixed(1) + '" transform="rotate(-90 55 55)"/>'
+        : '';
+      offset += len;
+      return html;
+    }).join('');
+    var donePct = totalLen ? Math.round((doneN / totalLen) * 100) : 0;
+    donutHtml =
+      '<div class="donut-layout">' +
+      '<svg viewBox="0 0 110 110" width="112" height="112" style="flex-shrink:0">' +
+      '<circle cx="55" cy="55" r="40" fill="none" stroke="#eef2f6" stroke-width="13"/>' +
+      circles +
+      '<text x="55" y="54" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a">' + donePct + '%</text>' +
+      '<text x="55" y="69" text-anchor="middle" font-size="10.5" fill="#64748b">完单率</text>' +
+      '</svg>' +
+      '<div class="donut-legend">' +
+      segs.map(function (sg) {
+        var p = totalLen ? Math.round((sg.count / totalLen) * 100) : 0;
+        return '<div class="donut-legend-item"><span class="donut-legend-dot" style="background:' + sg.color + '"></span><span>' + sg.name + '</span><b>' + sg.count + '</b><small>(' + p + '%)</small></div>';
+      }).join('') +
+      '</div></div>';
+  }
+
   $('#content').innerHTML =
     head('运营工作台', '全量共享订单与两端业务实时运营大盘') +
     '<div class="stats stats-grid">' +
     '<div class="stat">' +
-    '<span class="stat-tag">共享订单总数</span>' +
+    '<div class="stat-head"><span class="stat-tag">共享订单总数</span><span class="stat-icon teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span></div>' +
     '<div class="stat-num">' +
     (totalOrders === '—' ? '<span class="na">—</span>' : esc(String(totalOrders))) +
     '</div>' +
@@ -709,7 +795,7 @@ function overview() {
     '</b></div>' +
     '</div>' +
     '<div class="stat stat-highlight">' +
-    '<span class="stat-tag">运输中行程</span>' +
+    '<div class="stat-head"><span class="stat-tag">运输中行程</span><span class="stat-icon sky" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M7 11l2-5h6l2 5M6 17a2 2 0 1 1-4 0v-4l2-2h16l2 2v4a2 2 0 1 1-4 0"/></svg></span></div>' +
     '<div class="stat-num">' +
     (inTransitCount === '—'
       ? '<span class="na">—</span>'
@@ -719,7 +805,7 @@ function overview() {
     '<div class="stat-sub">在途运力实时履约中</div>' +
     '</div>' +
     '<div class="stat">' +
-    '<span class="stat-tag">待收款订单</span>' +
+    '<div class="stat-head"><span class="stat-tag">待收款订单</span><span class="stat-icon orange" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></div>' +
     '<div class="stat-num">' +
     (waitPayCount === '—'
       ? '<span class="na">—</span>'
@@ -729,7 +815,7 @@ function overview() {
     '<div class="stat-sub">两端订单待账务确认</div>' +
     '</div>' +
     '<div class="stat stat-accent">' +
-    '<span class="stat-tag">已完成模拟实收</span>' +
+    '<div class="stat-head"><span class="stat-tag">已完成模拟实收</span><span class="stat-icon violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span></div>' +
     '<div class="stat-num">' +
     (simulatedRevenue === '—'
       ? '<span class="na">—</span>'
@@ -738,6 +824,10 @@ function overview() {
     '<div class="stat-desc">已完成模拟实收（不是总账净额）</div>' +
     '<div class="stat-sub">已完成 (DONE) 且已付款 (paid) 合计</div>' +
     '</div>' +
+    '</div>' +
+    '<div class="overview-charts">' +
+    '<section class="chart-card"><div class="chart-head"><h3>近 7 日订单趋势</h3><span>按创建时间统计（UTC+8）</span></div>' + trendSvgHtml + '</section>' +
+    '<section class="chart-card"><div class="chart-head"><h3>状态结构占比</h3><span>全量共享订单</span></div>' + donutHtml + '</section>' +
     '</div>' +
     '<div class="split">' +
     '<section class="panel">' +
@@ -842,7 +932,7 @@ for(const name of ['invoicesAdmin','invoiceReissuesAdmin','serviceScoreEntriesAd
 navPaths.serviceScoreStatsAdmin=navPaths.drivers;navPaths.newUserCouponAdmin=navPaths.passengers;navPaths.referralsAdmin=navPaths.passengers;
 navPaths.pointsMallAdmin='M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z';navPaths.couponCreateAdmin=navPaths.pointsMallAdmin;
 const navGroups=[['工作台',['overview','statistics']],['业务运营',['orders','orderSettlementsAdmin','cancellations','drivers','passengers','payments','refunds','support']],['运价与分账',['tariffsAdmin','serviceFeesAdmin','companySplitAccountsAdmin','companySplitLedgerAdmin']],['平台运维',['announcementsAdmin','companySupportAdmin','passengerFeaturesAdmin','heatmapAdmin']],['司机与服务分',['driverWalletsAdmin','driverDailyAdmin','qualificationExpiryAdmin','serviceScoreRuleAdmin','serviceScoreStatsAdmin','serviceScoreEntriesAdmin']],['开票管理',['invoicesAdmin','invoiceReissuesAdmin','techInvoicesAdmin']],['营销管理',['couponPoolAdmin','couponCreateAdmin','newUserCouponAdmin','referralsAdmin','pointsMallAdmin']],['配置与治理',['configs','operationDrafts','users','audit']]];
-$('#nav').innerHTML=navGroups.map(([title,keys])=>`<div class="nav-section">${title}</div>`+keys.map(key=>{const item=pages.find(p=>p[0]===key);return `<button data-page="${key}"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="${navPaths[key]}"></path></svg></span>${esc(item[2])}</button>`}).join('')).join('');$$('[data-page]').forEach(b=>b.onclick=()=>navigate(b.dataset.page));$('#closeModal').onclick=close;$('#refreshBtn').onclick=refresh;$('#logoutBtn').onclick=async()=>{try{await api('logout',{})}catch(e){toast(e.message)}session='';state={};queryViews.clear();pendingRequests.clear();queryTicket++;$('#password').value='';$('#app').hidden=true;$('#login').hidden=false;close()};$('#loginForm').onsubmit=async e=>{e.preventDefault();$('#loginBtn').disabled=true;$('#loginError').textContent='';try{const d=await api('login',{username:$('#username').value.trim(),password:$('#password').value});session=d.session;$('#password').value='';state=await api('state');$('#login').hidden=true;$('#app').hidden=false;render();window.scrollTo(0,0);$('#sync').textContent='登录成功 · 点击刷新获取两端最新数据'}catch(e){session='';$('#loginError').textContent=e.message}finally{$('#loginBtn').disabled=false}};
+$('#nav').innerHTML=`<div class="nav-search-wrap"><input id="navSearch" class="nav-search-input" type="search" placeholder="快速检索菜单…" aria-label="快速检索菜单"></div>`+navGroups.map(([title,keys],gi)=>`<div class="nav-group" data-group="${gi}"><button type="button" class="nav-section-toggle" aria-expanded="true"><span>${title}</span><svg class="nav-group-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-group-items">`+keys.map(key=>{const item=pages.find(p=>p[0]===key);return `<button data-page="${key}"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="${navPaths[key]}"></path></svg></span>${esc(item[2])}</button>`}).join('')+`</div></div>`).join('');$$('.nav-section-toggle').forEach(btn=>btn.onclick=()=>{const g=btn.closest('.nav-group');if(!g)return;const collapsed=g.classList.toggle('collapsed');btn.setAttribute('aria-expanded',String(!collapsed))});const navSearchEl=$('#navSearch');if(navSearchEl){navSearchEl.oninput=()=>{const q=navSearchEl.value.trim().toLowerCase();$$('.nav-group').forEach(g=>{let visible=0;g.querySelectorAll('button[data-page]').forEach(b=>{const ok=!q||b.textContent.toLowerCase().includes(q);b.hidden=!ok;if(ok)visible++});g.hidden=visible===0;if(q&&visible>0){g.classList.remove('collapsed');g.querySelector('.nav-section-toggle').setAttribute('aria-expanded','true')}})}}$$('[data-page]').forEach(b=>b.onclick=()=>navigate(b.dataset.page));$('#closeModal').onclick=close;$('#refreshBtn').onclick=refresh;$('#logoutBtn').onclick=async()=>{try{await api('logout',{})}catch(e){toast(e.message)}session='';state={};queryViews.clear();pendingRequests.clear();queryTicket++;$('#password').value='';$('#app').hidden=true;$('#login').hidden=false;close()};$('#loginForm').onsubmit=async e=>{e.preventDefault();$('#loginBtn').disabled=true;$('#loginError').textContent='';try{const d=await api('login',{username:$('#username').value.trim(),password:$('#password').value});session=d.session;$('#password').value='';state=await api('state');$('#login').hidden=true;$('#app').hidden=false;render();window.scrollTo(0,0);$('#sync').textContent='登录成功 · 点击刷新获取两端最新数据'}catch(e){session='';$('#loginError').textContent=e.message}finally{$('#loginBtn').disabled=false}};
 
 function applyPermissions(){const rules={'#export':'export','#cancelOrder':'order.cancel','#adjustFare':'order.adjustFare','#refund':'order.refund','[data-cert]':'certificate.audit','#newUser':'users.manage','[data-user]':'users.manage','[data-city]':'config.write','#national':'config.write','#regions':'config.write','#batchConfig':'config.write'};for(const [selector,permission] of Object.entries(rules))$$(selector).forEach(b=>{b.disabled=!can(permission);if(b.disabled)b.title='当前角色无此操作权限'});if(page==='users'&&!can('users.manage'))$('#content').innerHTML=head('账号与权限','只有超级管理员可以查看和管理账号')+'<div class="panel empty">权限不足：当前账号无管理账号权限。</div>';}
 

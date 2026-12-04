@@ -291,8 +291,8 @@ object ButtonSize {
   val Corner = 14.dp
 }
 
-/** Primary fill: a quiet teal-to-deep-teal sweep, so the one main action has depth without glare. */
-private val PrimaryBrush = Brush.horizontalGradient(listOf(Teal, BrandStrong))
+/** Primary fill: Emerald Teal vibrant-to-deep sweep for clear CTA hierarchy. */
+private val PrimaryBrush = Brush.linearGradient(listOf(BrandVibrant, Teal, BrandStrong))
 
 /**
  * The page's one primary action: teal sweep, white text, soft shadow. Disabled turns neutral grey
@@ -310,7 +310,7 @@ fun GradientButton(
   Row(
     modifier
       .heightIn(min = ButtonSize.Primary)
-      .then(if (enabled) Modifier.shadow(3.dp, shape, ambientColor = Teal, spotColor = Teal) else Modifier)
+      .then(if (enabled) Modifier.shadow(6.dp, shape, ambientColor = Teal, spotColor = Teal) else Modifier)
       .clip(shape)
       .background(if (enabled) PrimaryBrush else SolidColor(SurfaceMuted))
       .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -320,7 +320,7 @@ fun GradientButton(
   ) {
     val content = if (enabled) Color.White else DisabledText
     icon?.let { Icon(it, contentDescription = null, tint = content, modifier = Modifier.size(20.dp)) }
-    Text(label, color = content, fontSize = TypeScale.Body, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, textAlign = TextAlign.Center)
+    Text(label, color = content, fontSize = TypeScale.Body, fontWeight = FontWeight.Bold, lineHeight = 20.sp, textAlign = TextAlign.Center)
   }
 }
 
@@ -361,3 +361,124 @@ fun DangerButton(label: String, enabled: Boolean = true, icon: ImageVector? = nu
     Text(label, fontSize = TypeScale.Body, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, textAlign = TextAlign.Center)
   }
 }
+
+/** 金融/出行级金额排版：¥ 符号缩小、整数放大加粗、等宽数字对齐。 */
+@Composable
+fun FareAmountText(
+  amountText: String,
+  color: Color = Ink,
+  majorSizeSp: Float = 22f,
+  modifier: Modifier = Modifier,
+) {
+  val clean = amountText.removePrefix("¥").trim()
+  val dot = clean.indexOf('.')
+  val major = if (dot >= 0) clean.substring(0, dot) else clean
+  val minor = if (dot >= 0) clean.substring(dot) else ""
+  Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
+    Text(
+      "¥",
+      color = color,
+      fontSize = (majorSizeSp * 0.58f).sp,
+      fontWeight = FontWeight.Bold,
+      style = TextStyle(fontFeatureSettings = "tnum", platformStyle = PlatformTextStyle(includeFontPadding = false)),
+      modifier = Modifier.padding(bottom = 2.dp, end = 1.dp),
+    )
+    Text(
+      major,
+      color = color,
+      fontSize = majorSizeSp.sp,
+      fontWeight = FontWeight.ExtraBold,
+      style = TextStyle(fontFeatureSettings = "tnum", platformStyle = PlatformTextStyle(includeFontPadding = false)),
+    )
+    if (minor.isNotEmpty()) {
+      Text(
+        minor,
+        color = color,
+        fontSize = (majorSizeSp * 0.65f).sp,
+        fontWeight = FontWeight.Bold,
+        style = TextStyle(fontFeatureSettings = "tnum", platformStyle = PlatformTextStyle(includeFontPadding = false)),
+        modifier = Modifier.padding(bottom = 1.dp),
+      )
+    }
+  }
+}
+
+/** 标准中国车牌铭牌：8 位新能源绿渐变牌，常规蓝底白字牌。 */
+@Composable
+fun PlateBadge(plate: String, modifier: Modifier = Modifier) {
+  val normalized = plate.replace(" ", "").replace("·", "")
+  val isEv = normalized.length >= 8
+  val shape = RoundedCornerShape(7.dp)
+  if (isEv) {
+    Box(
+      modifier
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(Color(0xFFECFDF5), Color(0xFFBBF7D0))))
+        .then(Modifier)
+        .padding(horizontal = 10.dp, vertical = 4.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        plate.ifBlank { "待分配车牌" },
+        color = Color(0xFF065F46),
+        fontSize = 15.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 0.8.sp,
+        style = TextStyle(fontFeatureSettings = "tnum"),
+      )
+    }
+  } else {
+    Box(
+      modifier
+        .clip(shape)
+        .background(Color(0xFF1D4ED8))
+        .padding(horizontal = 10.dp, vertical = 4.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        plate.ifBlank { "待分配车牌" },
+        color = Color.White,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 0.8.sp,
+        style = TextStyle(fontFeatureSettings = "tnum"),
+      )
+    }
+  }
+}
+
+/** 四节点行程进度条（已接单 → 接驾中 → 行程中 → 待支付/已完成）。 */
+@Composable
+fun TripStageStepper(stage: String, modifier: Modifier = Modifier) {
+  val stepIndex = when (stage) {
+    "AVAILABLE", "RESERVED", "BID_SENT", "PREPAY" -> 0
+    "PICKUP", "ARRIVED" -> 1
+    "TRIP" -> 2
+    "WAIT_PAY", "DONE" -> 3
+    else -> -1
+  }
+  if (stepIndex < 0) return
+  val steps = listOf("已接单", "接驾中", "行程中", if (stage == "DONE") "已完成" else "待支付")
+  Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    steps.forEachIndexed { idx, label ->
+      val reached = idx <= stepIndex
+      Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+          Modifier
+            .fillMaxWidth()
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(if (reached) Teal else Line),
+        )
+        Text(
+          label,
+          fontSize = 11.sp,
+          fontWeight = if (idx == stepIndex) FontWeight.Bold else FontWeight.Medium,
+          color = if (reached) BrandStrong else Muted,
+          maxLines = 1,
+        )
+      }
+    }
+  }
+}
+

@@ -741,6 +741,7 @@ private fun ConnectedApp(store: ConnectedStore, state: DriverState) {
             dismissButton = { DriverTextButton(onClick = { cancelScopeValue = null }) { Text("继续行程") } },
         )
     }
+    if (!state.online && state.activeOrder == null) DriverAutoUpdatePrompt()
 }
 
 /** Validates resting-mode location fixes: rejects (0,0), non-positive accuracy, and >120s stale caches. */
