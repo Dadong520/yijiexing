@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-11-12T06:05:36.838082+00:00",
+  "updated": "2026-12-04T15:56:52.740906+08:00",
   "coordinator": "coordinator",
   "activeTaskIds": [
     "WX-20261025-01",
@@ -101,7 +101,8 @@
     "FBCB-20261111-01",
     "FBCF-20261111-01",
     "UIF-20261118-01",
-    "UIF-20261120-01"
+    "UIF-20261120-01",
+    "UIV-20261204-01"
   ],
   "releaseOwner": "coordinator",
   "policy": "作者提交→自测→独立验收→协调者合并→部署回读；无业务验收PASS不发布",

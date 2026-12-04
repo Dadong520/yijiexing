@@ -1,0 +1,132 @@
+{
+  "status": "PASS",
+  "time": "2026-12-04T15:56:52.700680+08:00",
+  "productPr": 63,
+  "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247",
+  "mergeSha": "5ba4bbd4cf71df2d0e35ce29f438aa101744c1fd",
+  "project": "yijiexing-driver-demo-1023",
+  "region": "us-west1",
+  "services": {
+    "driver-demo": {
+      "revision": "driver-demo-ui2-a92a2cc",
+      "build": "3e34ae5e-4f82-4099-9ee1-abbcfc760894",
+      "image": "us-west1-docker.pkg.dev/yijiexing-driver-demo-1023/demo/driver-cloud@sha256:4a0b85e4f86aae715bf09580ef6fda04dbf0a7c49226f56e912a0a7d7b3c751f",
+      "checks": {
+        "/health": 200,
+        "/download-manifest.json": 404,
+        "/api/local/admin/v2/state": 404
+      },
+      "trafficPercent": 100,
+      "tags": {
+        "ccui-qa": "driver-demo-ui2-a92a2cc",
+        "pm-map-qa": "driver-demo-ui2-a92a2cc",
+        "pmv-qa": "driver-demo-ui2-a92a2cc",
+        "pui-qa": "driver-demo-ui2-a92a2cc",
+        "user-test": "driver-demo-ui2-a92a2cc"
+      },
+      "configUnchanged": true,
+      "iamUnchanged": true
+    },
+    "driver-admin": {
+      "revision": "driver-admin-ui2-a92a2cc",
+      "build": "77f28719-d600-4f58-b597-ac499dfed59c",
+      "image": "us-west1-docker.pkg.dev/yijiexing-driver-demo-1023/demo/admin-ui@sha256:1b4a2e40d14367e667e3c9087681229a3d751e078f39bc112be5eb46a5ca9852",
+      "checks": {
+        "/": 200,
+        "/static/admin.js": 200
+      },
+      "trafficPercent": 100,
+      "tags": {
+        "pmv-qa": "driver-admin-pmv-817ed22-test1",
+        "pui-qa": "driver-admin-pui-7d6dc60-test1",
+        "ccui-qa": "driver-admin-ui2-a92a2cc",
+        "user-test": "driver-admin-ui2-a92a2cc"
+      },
+      "configUnchanged": true,
+      "iamUnchanged": true
+    }
+  },
+  "distribution": {
+    "objects": {
+      "archives": {
+        "passenger": "1796370846748046",
+        "driver": "1796370856354530"
+      },
+      "legacy": {
+        "passenger": "1795230294215605",
+        "driver": "1795230299246364"
+      },
+      "published": {
+        "passenger": "1796370864152536",
+        "driver": "1796370871708972"
+      },
+      "manifestGeneration": "1796370881971406",
+      "oldManifestGeneration": null,
+      "archivedManifestGeneration": null
+    },
+    "manifest": {
+      "passenger": {
+        "versionCode": 29,
+        "versionName": "1.1.27-experience",
+        "downloadPath": "/download-passenger.apk",
+        "sha256": "62957cec17a63394c69d0bc7c78f7bb34326ce5840d9b30758166e8e4b41be55",
+        "bytes": 42680377,
+        "notes": "界面视觉升级 v2.0，新增应用内自动更新",
+        "forceUpdate": false
+      },
+      "driver": {
+        "versionCode": 31,
+        "versionName": "0.3.28-cloud",
+        "downloadPath": "/download.apk",
+        "sha256": "7f3c1f10a7dc25f68820bcb75c758e47236efb31e0e54475de0b5fede3371feb",
+        "bytes": 115511542,
+        "notes": "界面视觉升级 v2.0、夜间驾驶舱模式与5秒竞抢动效，新增应用内自动更新",
+        "forceUpdate": false
+      }
+    }
+  },
+  "publicReadback": {
+    "manifest": {
+      "http": 200,
+      "cacheControl": "no-store",
+      "url": "https://yijiexing-demo.hbzjhs.xyz/download-manifest.json"
+    },
+    "healthHttp": 200,
+    "adminHttp": 200,
+    "downloads": {
+      "passenger": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download-passenger.apk",
+        "http": 200,
+        "bytes": 42680377,
+        "sha256": "62957cec17a63394c69d0bc7c78f7bb34326ce5840d9b30758166e8e4b41be55",
+        "versionCode": 29,
+        "fullDownload": true
+      },
+      "driver": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download.apk",
+        "http": 200,
+        "bytes": 115511542,
+        "sha256": "7f3c1f10a7dc25f68820bcb75c758e47236efb31e0e54475de0b5fede3371feb",
+        "versionCode": 31,
+        "fullDownload": true
+      }
+    },
+    "adminJavaScript": {
+      "http": 200,
+      "exactCandidate": true,
+      "sha256": "a1fb6e6dd0a6cb34e7dd0ac6a71b6bb4fde355e185be00f3a9fd39d78f65144e"
+    }
+  },
+  "publicReadbackBuild": "8b27a8e3-7d23-46fb-aa32-658e11f215c2",
+  "businessSnapshot": {
+    "generation": "1795775399329587",
+    "md5_hash": "s9f7s8OT/9890GVvQah74g==",
+    "size": 18509824,
+    "snapshotUnchanged": true
+  },
+  "acceptance": "coordination/evidence/UIV-20261204-01/release/ACCEPTANCE.json",
+  "limits": [
+    "No physical phone or road test",
+    "Night mode was exercised on the driver listening screen. Map imagery and shell navigation retained their palette."
+  ]
+}

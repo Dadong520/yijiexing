@@ -1,0 +1,9 @@
+{
+  "revision": "driver-admin-ui2-a92a2cc",
+  "build": "77f28719-d600-4f58-b597-ac499dfed59c",
+  "image": "us-west1-docker.pkg.dev/yijiexing-driver-demo-1023/demo/admin-ui@sha256:1b4a2e40d14367e667e3c9087681229a3d751e078f39bc112be5eb46a5ca9852",
+  "checks": {
+    "/": 200,
+    "/static/admin.js": 200
+  }
+}

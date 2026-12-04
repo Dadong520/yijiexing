@@ -1,0 +1,12 @@
+{
+  "revision": "driver-admin-ui2-a92a2cc",
+  "trafficPercent": 100,
+  "tags": {
+    "pmv-qa": "driver-admin-pmv-817ed22-test1",
+    "pui-qa": "driver-admin-pui-7d6dc60-test1",
+    "ccui-qa": "driver-admin-ui2-a92a2cc",
+    "user-test": "driver-admin-ui2-a92a2cc"
+  },
+  "configUnchanged": true,
+  "iamUnchanged": true
+}

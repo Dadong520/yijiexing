@@ -1,0 +1,110 @@
+{
+  "id": "UIV-20261204-01",
+  "owner": "antigravity",
+  "reviewer": "coordinator",
+  "secondaryReviewer": "frontend",
+  "deploy_owner": "coordinator",
+  "goal": "验收合并 PR #63，发布后台和司乘 UI v2 与 Android 应用内自动更新，公开读回清单和 APK",
+  "baseSha": "229574d71b3bd2d024ef0bb9dcdc634a87d637a3",
+  "sourceRoot": "/Users/dongge/.codex/tmp/yijiexing-ui2-20261204",
+  "branch": "feat/ui-design-v2",
+  "allow_paths": [
+    "apps/cloud-service/**",
+    "apps/admin-console/**",
+    "apps/passenger-android/**",
+    "candidates/driver-0.3.6-r2/android/**",
+    "tools/build_update_manifest.py",
+    "coordination/**"
+  ],
+  "checks": [
+    "三端差量复核和 Android 覆盖安装",
+    "双端正式签名及版本递增",
+    "明确 CI 和合并 SHA",
+    "核对 Cloud Run 配置、IAM 与业务快照",
+    "公开清单和两个 APK 整包读回"
+  ],
+  "candidateSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247",
+  "productPr": 63,
+  "updatedAt": "2026-12-04T15:56:52.740906+08:00",
+  "status": "COMPLETE",
+  "acceptance": "PASS",
+  "tests": [
+    {
+      "command": "Backend unittest 345 passed, including distribution GET and HEAD",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247"
+    },
+    {
+      "command": "Admin JS operations 10 and HTTP/IAP 18 passed",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247"
+    },
+    {
+      "command": "Admin date bucketing regression includes Shanghai midnight, previous-year and future-order exclusion",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247"
+    },
+    {
+      "command": "Passenger testExperienceUnitTest 94 and assembleExperience passed",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247"
+    },
+    {
+      "command": "Driver testExperienceUnitTest 144 and assembleExperience passed",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247"
+    },
+    {
+      "command": "Android official signer continuity and package identity verified against prior signed releases",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247"
+    },
+    {
+      "command": "Isolated Android emulator: bad passenger SHA rejected, both apps show update and progress, confirm system installer, installed versionCode 29 and 31, zero AndroidRuntime errors",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247"
+    },
+    {
+      "command": "GitHub project-gate exact source run 47292047372 passed",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247"
+    },
+    {
+      "command": "Driver listening screen: synthetic login and day–night–day toggle on isolated emulator",
+      "status": "PASS",
+      "exitCode": 0,
+      "sourceSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "coordination/evidence/UIV-20261204-01/release/ACCEPTANCE.json",
+      "sha256": "6c83f3458a590db0adcc4bc79996354a5d3fef0ff5f55903cc52245a22cd7033"
+    },
+    {
+      "path": "coordination/evidence/UIV-20261204-01/release/MANIFEST.json",
+      "sha256": "8e6c53ab220d4b914567fcffe82cff33ea2089da5b3fdd3c41c7266416574c30"
+    },
+    {
+      "path": "coordination/evidence/UIV-20261204-01/release/INDEPENDENT-REVIEW.md",
+      "sha256": "2e42b31416bb368bec94b7048a58964bcc7793a015c06bf719457c8e92c57ad3"
+    },
+    {
+      "path": "coordination/evidence/UIV-20261204-01/release/FINAL-RELEASE-RECEIPT.json",
+      "sha256": "17dbe86aa8edad38d74242047ef0f7c8aeb5b4fe8d65af876fa0c6420cb31a20"
+    }
+  ],
+  "nextAction": "发布及公开回读完成，等待体验反馈。",
+  "acceptedSha": "a92a2ccfb8cea4abb71b8c689c334db2fe3c6247",
+  "releaseReady": true,
+  "publicationComplete": true,
+  "mergeSha": "5ba4bbd4cf71df2d0e35ce29f438aa101744c1fd"
+}

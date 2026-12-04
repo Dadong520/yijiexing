@@ -1,0 +1,10 @@
+{
+  "revision": "driver-demo-ui2-a92a2cc",
+  "build": "3e34ae5e-4f82-4099-9ee1-abbcfc760894",
+  "image": "us-west1-docker.pkg.dev/yijiexing-driver-demo-1023/demo/driver-cloud@sha256:4a0b85e4f86aae715bf09580ef6fda04dbf0a7c49226f56e912a0a7d7b3c751f",
+  "checks": {
+    "/health": 200,
+    "/download-manifest.json": 404,
+    "/api/local/admin/v2/state": 404
+  }
+}

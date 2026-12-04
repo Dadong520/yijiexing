@@ -1,0 +1,20 @@
+{
+  "passenger": {
+    "versionCode": 29,
+    "versionName": "1.1.27-experience",
+    "downloadPath": "/download-passenger.apk",
+    "sha256": "62957cec17a63394c69d0bc7c78f7bb34326ce5840d9b30758166e8e4b41be55",
+    "bytes": 42680377,
+    "notes": "界面视觉升级 v2.0，新增应用内自动更新",
+    "forceUpdate": false
+  },
+  "driver": {
+    "versionCode": 31,
+    "versionName": "0.3.28-cloud",
+    "downloadPath": "/download.apk",
+    "sha256": "7f3c1f10a7dc25f68820bcb75c758e47236efb31e0e54475de0b5fede3371feb",
+    "bytes": 115511542,
+    "notes": "界面视觉升级 v2.0、夜间驾驶舱模式与5秒竞抢动效，新增应用内自动更新",
+    "forceUpdate": false
+  }
+}
