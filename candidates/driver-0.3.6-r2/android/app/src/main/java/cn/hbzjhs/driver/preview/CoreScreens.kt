@@ -1442,7 +1442,7 @@ fun ConnectedTrip(
                 val pinFocus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { pinFocus.requestFocus() }
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    Text("请和乘客核对手机号后四位，输入后自动核验上车。", fontSize = 13.sp, color = Muted)
+                    Text("请和乘客核对手机号后四位，输入后点击确认核验上车。", fontSize = 13.sp, color = Muted)
                     Spacer(Modifier.height(14.dp))
                     BasicTextField(
                         value = tail,
@@ -1452,12 +1452,14 @@ fun ConnectedTrip(
                         },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = LocalTextStyle.current.copy(color = Color.Transparent),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.Transparent),
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(pinFocus)
                             .semantics { contentDescription = "手机尾号" },
-                        decorationBox = {
+                        decorationBox = { innerTextField ->
+                            Box(Modifier.fillMaxWidth()) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
@@ -1489,6 +1491,9 @@ fun ConnectedTrip(
                                         )
                                     }
                                 }
+                            }
+                                // Keep the real editor mounted for IME, focus and accessibility.
+                                Box(Modifier.matchParentSize()) { innerTextField() }
                             }
                         },
                     )
@@ -1544,9 +1549,11 @@ fun ConnectedBid(
     var estimateNote by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf(false) }
     var fieldError by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(amount, order.id) {
+    val estimateCredentials = LocalApi.credentials()
+    LaunchedEffect(amount, order.id, estimateCredentials) {
+        estimate = null
         val cents = runCatching { DriverRules.cents(amount) }.getOrNull()
-        if (cents == null || LocalApi.token.isBlank()) {
+        if (cents == null || estimateCredentials.token.isBlank()) {
             estimate = null
             estimating = false
             return@LaunchedEffect
@@ -1554,14 +1561,19 @@ fun ConnectedBid(
         estimating = true
         estimateNote = null
         delay(400)
+        if (!LocalApi.isCurrent(estimateCredentials)) {
+            estimating = false
+            return@LaunchedEffect
+        }
         try {
-            val res = LocalApi.request("GET", "/api/orders/${order.id}/estimate?amount=$cents")
+            val res = LocalApi.request("GET", "/api/orders/${order.id}/estimate?amount=$cents", credentials = estimateCredentials)
+            if (!LocalApi.isCurrent(estimateCredentials)) return@LaunchedEffect
             estimate = res.optJSONObject("estimate") ?: res.optJSONObject("result") ?: res
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             estimate = null
-            estimateNote = e.message ?: "暂未获取到收入预估"
+            if (LocalApi.isCurrent(estimateCredentials)) estimateNote = e.message ?: "暂未获取到收入预估"
         } finally {
             estimating = false
         }
