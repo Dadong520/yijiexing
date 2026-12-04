@@ -1,0 +1,150 @@
+{
+  "status": "PASS",
+  "time": "2026-12-04T17:02:50.853958+08:00",
+  "productPr": 66,
+  "sourceSha": "94a9a4120fc844e7649a84330692eb99a38dbcf5",
+  "mergeSha": "87f75c1fc827fb08c2f8ae3c234b36663e3c3dac",
+  "manifest": {
+    "passenger": {
+      "versionCode": 30,
+      "versionName": "1.1.28-experience",
+      "downloadPath": "/download-passenger.apk",
+      "sha256": "9aedd862b50158980bb51c689b92d1796f2797d631341d506921bfe95f06faea",
+      "bytes": 42685585,
+      "notes": "优化目的地搜索，支持边输入边直接点选，键盘上方展示匹配地址",
+      "forceUpdate": false
+    },
+    "driver": {
+      "versionCode": 31,
+      "versionName": "0.3.28-cloud",
+      "downloadPath": "/download.apk",
+      "sha256": "7f3c1f10a7dc25f68820bcb75c758e47236efb31e0e54475de0b5fede3371feb",
+      "bytes": 115511542,
+      "notes": "界面视觉升级 v2.0、夜间驾驶舱模式与5秒竞抢动效，新增应用内自动更新",
+      "forceUpdate": false
+    }
+  },
+  "objectGenerations": {
+    "oldPassengerGeneration": "1796370864152536",
+    "passengerGeneration": "1796374782462699",
+    "driverGeneration": "1796370871708972",
+    "oldManifestGeneration": "1796370881971406",
+    "manifestGeneration": "1796374796297126",
+    "archives": {
+      "passenger": "1796374743555117",
+      "manifest": "1796374756425385"
+    }
+  },
+  "publicReadback": {
+    "manifest": {
+      "http": 200,
+      "cacheControl": "no-store",
+      "url": "https://yijiexing-demo.hbzjhs.xyz/download-manifest.json"
+    },
+    "healthHttp": 200,
+    "adminHttp": 200,
+    "downloads": {
+      "passenger": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download-passenger.apk",
+        "http": 200,
+        "bytes": 42685585,
+        "sha256": "9aedd862b50158980bb51c689b92d1796f2797d631341d506921bfe95f06faea",
+        "versionCode": 30,
+        "fullDownload": true
+      },
+      "driver": {
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download.apk",
+        "http": 200,
+        "bytes": 115511542,
+        "sha256": "7f3c1f10a7dc25f68820bcb75c758e47236efb31e0e54475de0b5fede3371feb",
+        "versionCode": 31,
+        "fullDownload": true
+      }
+    }
+  },
+  "publicReadbackBuild": "4f244f9b-548c-4d9a-923f-341a857b2a2b",
+  "passengerOnlineUpdate": {
+    "priorVersionCode": 29,
+    "targetVersionCode": 30,
+    "device": "isolated Android emulator",
+    "promptAndProgress": "PASS",
+    "systemInstall": "NOT_RUN",
+    "note": "Stopped isolated download to free the single-concurrency public service for user acceptance. Complete public APK readback passed separately."
+  },
+  "certificateUpdate": {
+    "asOf": "2026-12-04",
+    "driverCount": 3,
+    "certificatesUpdated": 9,
+    "trialRefreshes": 1,
+    "onlineAndInstantRightsOnSnapshotCopy": 3,
+    "details": [
+      {
+        "driverIndex": 1,
+        "certificates": [
+          {
+            "certificate": "insurance",
+            "before": "2026-11-27",
+            "after": "2027-03-04"
+          },
+          {
+            "certificate": "license",
+            "before": "2027-10-23",
+            "after": "2028-01-23"
+          },
+          {
+            "certificate": "qualification",
+            "before": "2027-10-23",
+            "after": "2028-01-23"
+          }
+        ],
+        "trialRefreshed": false
+      },
+      {
+        "driverIndex": 2,
+        "certificates": [
+          {
+            "certificate": "insurance",
+            "before": "2027-01-23",
+            "after": "2027-04-23"
+          },
+          {
+            "certificate": "license",
+            "before": "2027-10-23",
+            "after": "2028-01-23"
+          },
+          {
+            "certificate": "qualification",
+            "before": "2027-10-23",
+            "after": "2028-01-23"
+          }
+        ],
+        "trialRefreshed": false
+      },
+      {
+        "driverIndex": 3,
+        "certificates": [
+          {
+            "certificate": "insurance",
+            "before": "2026-11-07",
+            "after": "2027-03-04"
+          },
+          {
+            "certificate": "license",
+            "before": "2027-10-23",
+            "after": "2028-01-23"
+          },
+          {
+            "certificate": "qualification",
+            "before": "2027-10-23",
+            "after": "2028-01-23"
+          }
+        ],
+        "trialRefreshed": true
+      }
+    ],
+    "sourceGeneration": "1796372284948391",
+    "publishedGeneration": "1796374820817327",
+    "snapshotReadback": "PASS"
+  },
+  "notes": "Only independent experience project. Existing backend, admin, driver APK and Cloud Run configuration. No real-world certificate or personal phone changes."
+}

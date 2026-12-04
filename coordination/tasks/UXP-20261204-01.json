@@ -1,0 +1,48 @@
+{
+  "id": "UXP-20261204-01",
+  "owner": "coordinator",
+  "deploy_owner": "coordinator",
+  "goal": "参照用户截图优化目的地输入，并以隔离模拟器验证正常及小屏行程搜索",
+  "baseSha": "e3ec04b1862a0220e9b2049fc86ad32502ee8300",
+  "branch": "codex/passenger-address-search-20261204",
+  "allow_paths": [
+    "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/AddressSearch.kt",
+    "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/BookingScreens.kt",
+    "apps/passenger-android/app/src/main/java/cn/hbzjhs/passenger/PassengerPages.kt",
+    "apps/passenger-android/app/build.gradle.kts",
+    "README.md",
+    "coordination/**"
+  ],
+  "status": "COMPLETE",
+  "acceptance": "PASS",
+  "checks": [
+    "输入边搜和一键点选",
+    "切换地图及途经点",
+    "窄屏大字号",
+    "3名体验司机9项证件及逐个上线验证",
+    "乘客30覆盖在线升级，清单回读与原签名核对"
+  ],
+  "tests": [
+    "Android试验包构建及94项单测",
+    "模拟器正常与900×1650、130%字体测试",
+    "体验快照变更差量与三名司机上线和即时单权限",
+    "精确 SHA 的 GitHub 检查与两会话差量复核",
+    "公开清单双整包回读及原线上乘客29显示30更新提示和下载进度"
+  ],
+  "evidence": [
+    {
+      "path": "coordination/evidence/UXP-20261204-01/验收记录.md",
+      "sha256": "d282fe4951e91989fb84b8df28457e4ed0d43d1f39e954d32fd8f62f6b006c22"
+    },
+    {
+      "path": "coordination/evidence/UXP-20261204-01/release/RELEASE-RECEIPT.json",
+      "sha256": "34ee94688b659ef155e0df89fe67f5237ba840145f441d105d67f9d1305f4277"
+    }
+  ],
+  "candidateSha": "94a9a4120fc844e7649a84330692eb99a38dbcf5",
+  "productPr": 66,
+  "nextAction": "等待体验反馈。",
+  "updatedAt": "2026-12-04T17:02:50.853958+08:00",
+  "mergeSha": "87f75c1fc827fb08c2f8ae3c234b36663e3c3dac",
+  "publicationComplete": true
+}
