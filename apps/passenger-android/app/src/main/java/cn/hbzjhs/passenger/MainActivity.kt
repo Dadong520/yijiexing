@@ -21,6 +21,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -45,12 +46,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import org.json.JSONObject
 
 val Teal = Color(0xFF00897B)
 val Ink = Color(0xFF0F172A)
@@ -116,11 +119,13 @@ fun PassengerApp(
   val syncAt by store.syncAt.collectAsState()
   var page by rememberSaveable { mutableStateOf("home") }
   var selected by rememberSaveable { mutableStateOf("") }
+  var orderReturnPage by rememberSaveable { mutableStateOf("home") }
   var settings by remember { mutableStateOf(false) }
+  var showCityPicker by rememberSaveable { mutableStateOf(false) }
   var showPermissionGuide by rememberSaveable { mutableStateOf(false) }
   // The guide registers its own modal slot from its real show condition (forced or first run).
   PassengerPermissions(showPermissionGuide) { showPermissionGuide = false }
-  PassengerModalSlot(settings)
+  PassengerModalSlot(settings || showCityPicker)
   PassengerTripLocationReporter(state, logged, store)
   val lifecycle = LocalLifecycleOwner.current
   LaunchedEffect(logged, incomingCode) {
@@ -149,13 +154,15 @@ fun PassengerApp(
     if (!logged) {
       page = "home"
       selected = ""
+      orderReturnPage = "home"
+      showCityPicker = false
     }
   }
   BackHandler(selected.isNotEmpty() || page !in listOf("home", "orders", "profile")) {
-    // Order detail always returns to home for quick rebooking; inner sub-pages are dialogs and close first.
+    // Inner sub-pages are dialogs and close first; order detail returns to its origin page (home or orders).
     if (selected.isNotEmpty()) {
       selected = ""
-      page = "home"
+      page = orderReturnPage
     } else page = if (page == "negotiation") "home" else "profile"
   }
   val snack = remember { SnackbarHostState() }
@@ -193,7 +200,7 @@ fun PassengerApp(
                 val fromDetail = selected.isNotEmpty()
                 selected = ""
                 page =
-                  if (fromDetail) "home"
+                  if (fromDetail) orderReturnPage
                   else if (page in listOf("home", "orders", "profile")) page
                   else if (page == "negotiation") "home" else "profile"
               }
@@ -213,9 +220,10 @@ fun PassengerApp(
               Modifier
                 .clip(RoundedCornerShape(999.dp))
                 .background(BrandSoft)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .clickable(role = Role.Button) { showCityPicker = true }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(5.dp),
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Box(Modifier.size(7.dp).clip(CircleShape).background(Teal))
               Text(
@@ -224,10 +232,19 @@ fun PassengerApp(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Icon(
+                Icons.Default.KeyboardArrowDown,
+                contentDescription = "切换城市",
+                tint = BrandStrong,
+                modifier = Modifier.size(14.dp),
               )
             }
-            IconButton(onClick = { store.refresh() }, enabled = !busy) {
-              Icon(Icons.Default.Refresh, contentDescription = "刷新订单", tint = Teal)
+            if (!connected || error != null) {
+              IconButton(onClick = { store.refresh() }, enabled = !busy) {
+                Icon(Icons.Default.Refresh, contentDescription = "刷新订单", tint = Teal)
+              }
             }
           } else {
             // Before sign-in there is no 我的 page, so both entries stay here.
@@ -319,15 +336,20 @@ fun PassengerApp(
         when (page) {
           "home" ->
             BookingScreen(state, store, busy, onNegotiation = { page = "negotiation" }) {
+              orderReturnPage = "home"
               selected = it
               page = "home"
             }
           "negotiation" ->
             NegotiationClaimScreen(store, incomingCode, consumed) {
+              orderReturnPage = "home"
               selected = it
               page = "home"
             }
-          "orders" -> OrdersScreen(state.rows("orders")) { selected = it }
+          "orders" -> OrdersScreen(state.rows("orders")) {
+            orderReturnPage = "orders"
+            selected = it
+          }
           "profile" -> ProfileScreen(state, store, settings = { settings = true }, permissions = { showPermissionGuide = true }) { page = it }
           "points" -> PointsScreen(state, store)
           "coupons", "invite", "safety" -> PassengerExtrasScreen(page, state.optJSONObject("passenger")?.text("id").orEmpty(), state, store)
@@ -342,12 +364,14 @@ fun PassengerApp(
   }
   PassengerAnnouncements(state, store, logged)
   PassengerConfirmPrompts(state, store, logged, busy, openOrderId = selected) {
+    orderReturnPage = "home"
     selected = it
     page = "home"
   }
-  if (!busy && !settings && selected.isEmpty() &&
+  if (!busy && !settings && !showCityPicker && selected.isEmpty() &&
     state.rows("orders").none { it.text("stage") in setOf("PICKUP", "ARRIVED", "TRIP") }
   ) PassengerAutoUpdatePrompt()
+  if (showCityPicker && logged) PassengerCityPickerDialog(state, store, busy) { showCityPicker = false }
   if (settings) SettingsDialog(store, configured) { settings = false }
 }
 
@@ -544,13 +568,13 @@ fun LoginScreen(store: PassengerStore, configured: Boolean, settings: () -> Unit
   var inviteCode by rememberSaveable { mutableStateOf("") }
   var mobile by rememberSaveable { mutableStateOf("13800000102") }
   var agreed by rememberSaveable { mutableStateOf(false) }
-  var accountMenu by remember { mutableStateOf(false) }
+  var showDetails by rememberSaveable { mutableStateOf(false) }
   val busy by store.busy.collectAsState()
   val error by store.error.collectAsState()
   val passengerAccounts = listOf(
-    "13800000101" to "体验乘客01 (13800000101)",
-    "13800000102" to "体验乘客02 (13800000102)",
-    "13800000103" to "体验乘客03 (13800000103)",
+    "13800000101" to "体验乘客01",
+    "13800000102" to "体验乘客02",
+    "13800000103" to "体验乘客03",
   )
 
   Column(
@@ -575,41 +599,30 @@ fun LoginScreen(store: PassengerStore, configured: Boolean, settings: () -> Unit
         .padding(horizontal = 16.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        Column(
-          modifier = Modifier.weight(1f),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          Text(
-            "宜捷出行，欢迎您！",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = Ink,
-          )
-          Note("选择目的地，查看司机报价，与司机端共享同一订单")
-        }
-        PassengerTextButton(
-          onClick = settings,
-          modifier = Modifier.heightIn(min = 48.dp),
-        ) {
-          Text("连接状态", color = Teal, fontSize = 14.sp)
-        }
+        Text(
+          "宜捷出行，欢迎您！",
+          fontSize = 18.sp,
+          fontWeight = FontWeight.Bold,
+          color = Ink,
+        )
+        Note("选择目的地，查看司机报价，与司机端共享同一订单")
       }
       Panel("选择体验乘客账号") {
-        Box(Modifier.fillMaxWidth()) {
-          OutlinedButton(onClick = { accountMenu = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text("体验乘客${mobile.takeLast(2)}", fontSize = 16.sp)
-            Spacer(Modifier.weight(1f))
-            Text("切换账号", fontSize = 14.sp)
-          }
-          DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
-            passengerAccounts.forEach { (phone, label) ->
-              DropdownMenuItem(text = { Text(label) }, onClick = { mobile = phone; accountMenu = false }, modifier = Modifier.heightIn(min = 48.dp))
-            }
+        Row(
+          Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          passengerAccounts.forEach { (phone, label) ->
+            PassengerChoiceChip(
+              label = label,
+              selected = mobile == phone,
+              onClick = { mobile = phone },
+              modifier = Modifier.weight(1f),
+            )
           }
         }
         Field(inviteCode, { inviteCode = it.take(20) }, "邀请码（选填，首次注册有效）")
@@ -636,17 +649,124 @@ fun LoginScreen(store: PassengerStore, configured: Boolean, settings: () -> Unit
         }
       }
       Panel("体验说明与数据范围") {
-        Note(
-          "体验账号共用演示数据；支付、退款为模拟，不会真实扣款。请使用演示资料。"
-        )
-        Spacer(Modifier.height(6.dp))
-        Note(
-          "本应用用于独立演示环境验证。订单真实保存并同步到司机端；付款、退款和发票均为模拟，不发生真实扣款。请使用合成资料，不填写真实身份信息。定位需设备授权；地点搜索与逆地理依赖可用服务，导航通过外部地图应用打开。短信、电话中继、厂商离线推送及实时人工客服未接入；退出登录会移除本机体验状态，云端订单记录保留。"
-        )
+        Note("体验账号共用演示数据；支付、退款为模拟，不会真实扣款。请使用演示资料。")
+        PassengerTextButton(
+          onClick = { showDetails = !showDetails },
+          contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+        ) {
+          Text(
+            if (showDetails) "收起详细说明 ▴" else "查看完整体验说明 ▾",
+            fontSize = 13.sp,
+            color = Teal,
+          )
+        }
+        if (showDetails) {
+          Note(
+            "本应用用于独立演示环境验证。订单真实保存并同步到司机端；付款、退款和发票均为模拟，不发生真实扣款。请使用合成资料，不填写真实身份信息。定位需设备授权；地点搜索与逆地理依赖可用服务，导航通过外部地图应用打开。短信、电话中继、厂商离线推送及实时人工客服未接入；退出登录会移除本机体验状态，云端订单记录保留。"
+          )
+        }
       }
       Spacer(Modifier.height(16.dp))
     }
   }
+}
+
+@Composable
+private fun PassengerCityPickerDialog(
+  state: JSONObject,
+  store: PassengerStore,
+  busy: Boolean,
+  close: () -> Unit,
+) {
+  val passenger = state.optJSONObject("passenger") ?: JSONObject()
+  val currentCity = passenger.text("city")
+  var chosenCity by rememberSaveable(currentCity) { mutableStateOf(currentCity) }
+  val regionRows = state.rows("regions").chunked(2)
+  PassengerDialog(
+    onDismissRequest = close,
+    title = {
+      Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Text("切换服务城市", fontSize = TypeScale.Title, fontWeight = FontWeight.Bold, color = Ink)
+        Text("云端区域配置", color = Muted, fontSize = 11.sp)
+      }
+    },
+    text = {
+      Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          regionRows.forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              pair.forEach { r ->
+                val isOpen = r.optBoolean("enabled")
+                val selected = chosenCity == r.text("id")
+                Surface(
+                  onClick = { if (isOpen) chosenCity = r.text("id") },
+                  enabled = isOpen,
+                  shape = RoundedCornerShape(10.dp),
+                  color = if (!isOpen) SurfaceMuted else if (selected) BrandSoft else Color.White,
+                  border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (!isOpen) DividerTone else if (selected) Teal else Line),
+                  modifier = Modifier.weight(1f),
+                ) {
+                  Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    Icon(
+                      Icons.Default.LocationOn,
+                      contentDescription = null,
+                      tint = if (!isOpen) DisabledText else if (selected) Teal else IconTone,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                      Text(
+                        r.text("name"),
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (!isOpen) DisabledText else if (selected) BrandStrong else Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                      Text(
+                        if (isOpen) "可体验" else "未开放",
+                        fontSize = 11.sp,
+                        color = if (!isOpen) DisabledText else if (selected) Teal else Muted,
+                      )
+                    }
+                    if (isOpen) DefaultRadioDot(selected = selected, onClick = null)
+                  }
+                }
+              }
+              if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+          }
+        }
+        Note("进行中订单结束后方可切换城市；选择地点时需对应所选城市。")
+      }
+    },
+    confirmButton = {
+      PassengerTextButton(
+        enabled = !busy && chosenCity.isNotBlank(),
+        onClick = {
+          if (chosenCity != currentCity) {
+            store.action(
+              "profile.update",
+              JSONObject()
+                .put("name", passenger.text("name", "乘客").trim().ifBlank { "乘客" })
+                .put("city", chosenCity),
+            )
+          }
+          close()
+        },
+      ) {
+        Text("确认切换", color = Teal, fontWeight = FontWeight.Bold)
+      }
+    },
+    dismissButton = { PassengerTextButton(onClick = close) { Text("取消") } },
+  )
 }
 
 @Composable

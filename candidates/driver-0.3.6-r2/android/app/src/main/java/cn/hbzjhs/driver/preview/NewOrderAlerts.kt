@@ -606,12 +606,13 @@ fun NewOrderDialog(
             colors = CardDefaults.cardColors(containerColor = SurfaceColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
         ) {
-            // 3s reminder progress across the card top: shrinks with the real remaining time.
+            val runningComp = competition as? CountdownPresentation.Competition.Running
+            // Single prominent timer across card top: active 5s competition takes priority over 3s reminder.
             LinearProgressIndicator(
-                progress = { CountdownPresentation.fraction(reminderMs, GRAB_ALERT_MS) },
+                progress = { runningComp?.fraction ?: CountdownPresentation.fraction(reminderMs, GRAB_ALERT_MS) },
                 modifier = Modifier.fillMaxWidth().height(6.dp),
-                color = Warm,
-                trackColor = WarmSoft,
+                color = if (runningComp != null) AccentOrange else Warm,
+                trackColor = if (runningComp != null) AccentSoft else WarmSoft,
             )
             Column(
                 modifier = Modifier
@@ -627,18 +628,37 @@ fun NewOrderDialog(
                         color = primaryGreen,
                         modifier = Modifier.weight(1f),
                     )
-                    // Large seconds badge of the reminder's own remaining life.
-                    CountdownPresentation.ceilSeconds(reminderMs)?.let { s ->
+                    if (runningComp != null) {
                         Column(
-                            Modifier.background(WarmSoft, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
+                            Modifier
+                                .background(AccentSoft, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("$s", fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = Warm)
-                            Text("秒后收起", fontSize = 11.sp, lineHeight = 14.sp, color = Warm)
+                            Text(
+                                "${runningComp.seconds}",
+                                fontSize = 26.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentDeep,
+                            )
+                            Text("秒抢单", fontSize = 11.sp, lineHeight = 14.sp, color = AccentDeep)
+                        }
+                    } else {
+                        CountdownPresentation.ceilSeconds(reminderMs)?.let { s ->
+                            Column(
+                                Modifier
+                                    .background(WarmSoft, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text("$s", fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = Warm)
+                                Text("秒后收起", fontSize = 11.sp, lineHeight = 14.sp, color = Warm)
+                            }
                         }
                     }
                 }
-                if (competition != CountdownPresentation.Competition.Hidden)
+                if (competition != CountdownPresentation.Competition.Hidden && runningComp == null)
                     CompetitionCountdownBar(competition, Modifier.padding(top = 10.dp))
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -683,7 +703,21 @@ fun NewOrderDialog(
                         "距乘客" to (detail?.let { kmOrMissing(it.distance) } ?: "未提供"),
                     ).forEach { (label, value) ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (label == "订单金额") Warm else textDark)
+                            Text(
+                                text = value,
+                                fontSize = when (label) {
+                                    "订单金额" -> 20.sp
+                                    "距乘客" -> 18.sp
+                                    else -> 16.sp
+                                },
+                                fontWeight = if (label == "订单金额") FontWeight.ExtraBold else FontWeight.Bold,
+                                color = when (label) {
+                                    "订单金额" -> AccentDeep
+                                    "距乘客" -> GreenStrong
+                                    else -> textDark
+                                },
+                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                            )
                             Text(label, fontSize = 12.sp, color = textGrey)
                         }
                     }
@@ -708,21 +742,24 @@ fun NewOrderDialog(
                         Text("关闭", fontSize = 15.sp, color = textGrey)
                     }
 
-                    Button(
-                        onClick = {
-                            if (first.directGrab)
-                                GrabActions.grabAlert(first.key, foreground = true)?.let(onRejected)
-                            else {
+                    if (first.directGrab) {
+                        GrabCountdownButton(
+                            label = label,
+                            progress = runningComp?.fraction,
+                            enabled = enabled,
+                            modifier = Modifier.weight(1.4f),
+                            onClick = { GrabActions.grabAlert(first.key, foreground = true)?.let(onRejected) },
+                        )
+                    } else {
+                        PrimaryButton(
+                            label = label,
+                            enabled = enabled,
+                            modifier = Modifier.weight(1.4f),
+                            onClick = {
                                 NewOrderAlerts.dismiss(first.key)
                                 onOpen(first)
-                            }
-                        },
-                        enabled = enabled,
-                        modifier = Modifier.weight(1.4f).heightIn(min = 52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = primaryGreen),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
+                            },
+                        )
                     }
                 }
             }

@@ -6,17 +6,26 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -97,21 +106,62 @@ fun DriverAppearanceHost(content: @Composable () -> Unit) {
 fun DriverAppearanceControl(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    DriverTextButton(onClick = { open = true }, modifier = modifier) {
-        Text("显示：${if (DriverAppearance.mode == DriverDisplayMode.AUTO) "自动" else DriverAppearance.mode.label}")
+    val shortLabel = when (DriverAppearance.mode) {
+        DriverDisplayMode.AUTO -> "自动"
+        DriverDisplayMode.DAY -> "日间"
+        DriverDisplayMode.NIGHT -> "夜间"
+    }
+    Surface(
+        onClick = { open = true },
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = SurfaceMuted,
+        border = BorderStroke(0.5.dp, Line),
+    ) {
+        Text(
+            text = shortLabel,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (DriverAppearance.isNight) CockpitAccent else GreenStrong,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
     if (open) DriverDialog(
         onDismissRequest = { open = false },
         title = { Text("日夜显示模式") },
         text = {
-            Column {
-                Text("自动模式使用本机当地时间，06:00至18:00为日间。")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("自动模式使用本机当地时间，06:00 至 18:00 为日间。", fontSize = 13.sp, color = Muted)
                 DriverDisplayMode.entries.forEach { mode ->
-                    DriverTextButton(onClick = {
-                        DriverAppearance.select(context, mode)
-                        open = false
-                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text("${if (mode == DriverAppearance.mode) "✓ " else ""}${mode.label}")
+                    val selected = mode == DriverAppearance.mode
+                    Surface(
+                        onClick = {
+                            DriverAppearance.select(context, mode)
+                            open = false
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) Pale else SurfaceMuted,
+                        border = BorderStroke(if (selected) 1.5.dp else 0.5.dp, if (selected) Green else Line),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                mode.label,
+                                fontSize = 14.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) GreenStrong else Ink,
+                            )
+                            if (selected) {
+                                Text("✓", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = GreenStrong)
+                            }
+                        }
                     }
                 }
             }

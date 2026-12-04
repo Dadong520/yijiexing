@@ -124,14 +124,31 @@ fun ProfileScreen(
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(Color.White.copy(alpha = 0.14f))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("可用卡券 $unusedCoupons 张", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
-            Text("·", color = Color.White.copy(alpha = 0.6f), fontSize = TypeScale.Caption)
-            Text("积分 $pointsBalance 分", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+              Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = 0.16f))
+                .clickable(role = Role.Button) { navigate("coupons") }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text("可用卡券 $unusedCoupons 张 ›", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
+            }
+            Row(
+              Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = 0.16f))
+                .clickable(role = Role.Button) { navigate("points") }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text("积分 $pointsBalance 分 ›", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
+            }
           }
           CarIllustration(Modifier.size(width = 58.dp, height = 30.dp), body = Color.White)
         }

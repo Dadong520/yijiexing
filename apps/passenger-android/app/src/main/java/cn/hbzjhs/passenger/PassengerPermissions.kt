@@ -15,6 +15,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -247,11 +248,11 @@ fun PassengerPermissions(
     PassengerModalSlot(shouldShow)
     if (!shouldShow) return
 
-    val primaryGreen = Color(0xFF00796B)
-    val textDark = Color(0xFF212121)
-    val textGrey = Color(0xFF757575)
-    val statusOk = Color(0xFF2E7D32)
-    val statusWarn = Color(0xFFE65100)
+    val primaryGreen = Teal
+    val textDark = Ink
+    val textGrey = Muted
+    val statusOk = Success
+    val statusWarn = Warm
 
     Dialog(
         onDismissRequest = {
@@ -266,7 +267,8 @@ fun PassengerPermissions(
                 .fillMaxWidth(0.9f)
                 .wrapContentHeight(),
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(0.5.dp, CardBorderSubtle),
         ) {
             Column(
                 modifier = Modifier
@@ -290,8 +292,8 @@ fun PassengerPermissions(
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F9F9))
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceMuted)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(
@@ -311,7 +313,7 @@ fun PassengerPermissions(
                         Spacer(modifier = Modifier.height(6.dp))
                         val busStatus by PassengerPositionBus.status.collectAsState()
                         Text(
-                            text = "定位总线：$busStatus",
+                            text = "当前定位：$busStatus",
                             fontSize = 13.sp,
                             color = textGrey
                         )
@@ -338,7 +340,7 @@ fun PassengerPermissions(
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = primaryGreen),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
                         text = if (!locationServiceOn) "打开系统定位服务" else if (hasFine || hasCoarse) "重新检查定位权限" else "一键允许定位权限",
@@ -356,7 +358,7 @@ fun PassengerPermissions(
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("稍后设置", fontSize = 14.sp, color = textGrey)
                 }

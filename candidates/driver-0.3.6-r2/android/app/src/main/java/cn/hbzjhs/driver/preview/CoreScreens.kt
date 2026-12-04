@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -35,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
@@ -440,6 +444,32 @@ fun ConnectedHome(
                                 }
                             }
                         }
+                    if (active == null)
+                        item {
+                            SheetCard {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceAround,
+                                ) {
+                                    listOf(
+                                        Triple("${state.todayAccepted}", "累计接单", primaryInk),
+                                        Triple("${state.todayCompleted}", "累计完单", GreenStrong),
+                                        Triple("¥${money(state.todayIncome)}", "累计收入", Warm),
+                                    ).forEach { (value, label, color) ->
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(
+                                                value,
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = color,
+                                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                                            )
+                                            Text(label, fontSize = 12.sp, color = secondaryInk, modifier = Modifier.padding(top = 2.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     if (active != null)
                         item {
                             SheetCard {
@@ -766,12 +796,15 @@ fun ConnectedProfile(
                             .weight(1f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(SurfaceMuted)
+                            .background(if (state.voice) Pale else SurfaceMuted)
+                            .clickable(role = Role.Button) {
+                                store.perform("settings.update", JSONObject().put("voice", !state.voice))
+                            }
                             .padding(10.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Glyph("voice", IconTone, Modifier.size(16.dp))
+                            Glyph("voice", if (state.voice) GreenStrong else IconTone, Modifier.size(16.dp))
                             Text("语音播报", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Muted)
                         }
                         Text(
@@ -785,9 +818,10 @@ fun ConnectedProfile(
                             modifier = Modifier.padding(vertical = 4.dp),
                         )
                         Text(
-                            if (state.voice) "已开启提醒" else "已静音",
+                            if (state.voice) "已开启 · 点此静音" else "已静音 · 点此开启",
                             fontSize = 11.sp,
-                            color = Muted,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.voice) GreenStrong else Muted,
                         )
                     }
                 }
@@ -1156,9 +1190,12 @@ fun ConnectedTrip(
                         BlockPassengerRow(order.id, store, onMessage)
                 }
             }
+            if (order.canCancel) {
+                item { CancelActionButton("取消订单", modifier = Modifier.fillMaxWidth(), onClick = onCancel) }
+            }
         }
     }
-    // 一排紧凑操作栏：有导航时展示紧凑导航按钮，取消订单与主操作（到达上车点等）并排同列；联系乘客独立悬浮展示。
+    // Bottom bar keeps primary trip step and full labeled navigation action; cancel lives in scrollable details.
     val tripActions: @Composable () -> Unit = {
         Surface(color = SurfaceColor, border = BorderStroke(1.dp, Hairline)) {
             Column(Modifier.padding(horizontal = Gap.L, vertical = Gap.M)) {
@@ -1179,26 +1216,24 @@ fun ConnectedTrip(
                         OutlinedButton(
                             onClick = { onNavigate(order.id) },
                             modifier = Modifier
+                                .weight(0.65f)
                                 .heightIn(min = DriverButtonSize.Min)
-                                .then(if (order.canCancel) Modifier.width(50.dp) else Modifier)
                                 .semantics { contentDescription = navLabel },
                             shape = RoundedCornerShape(DriverButtonSize.Corner),
                             border = BorderStroke(1.dp, Line),
                             colors = ButtonDefaults.outlinedButtonColors(containerColor = Pale, contentColor = GreenStrong),
-                            contentPadding = if (order.canCancel) PaddingValues(0.dp) else PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         ) {
                             Glyph("navigation", GreenStrong, Modifier.size(18.dp))
-                            if (!order.canCancel) {
-                                Text(navLabel, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
-                            }
+                            Text(
+                                navLabel,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 4.dp),
+                            )
                         }
-                    }
-                    if (order.canCancel) {
-                        CancelActionButton(
-                            "取消订单",
-                            modifier = Modifier.weight(0.7f),
-                            onClick = onCancel,
-                        )
                     }
                     PrimaryButton(
                         action,
@@ -1271,9 +1306,10 @@ fun ConnectedTrip(
                     Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f).padding(start = 8.dp))
                     DriverTextButton(onClick = onExitNavigation) { Text("退出导航") }
                 }
+            Box(Modifier.fillMaxWidth().weight(1f)) {
             MapPanelLayout(
                 saveKey = tripScope,
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 attentionKey = listOf(
                     order.stage,
                     order.pendingWaypoints.firstOrNull()?.index,
@@ -1328,8 +1364,35 @@ fun ConnectedTrip(
                                     )
                                 }
                             }
+                        if (order.canCancel) {
+                            item { CancelActionButton("取消订单", modifier = Modifier.fillMaxWidth(), onClick = onCancel) }
+                        }
                     }
                 }
+            }
+            if (chromeHidden) {
+                Surface(
+                    onClick = onExitNavigation,
+                    shape = RoundedCornerShape(999.dp),
+                    color = SurfaceColor.copy(alpha = 0.92f),
+                    contentColor = Ink,
+                    border = BorderStroke(1.dp, Line),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(12.dp),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Glyph("back", Ink, Modifier.size(16.dp))
+                        Text("退出导航", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    }
+                }
+            }
             }
             // Navigation keeps the current operation reachable even with the panel fully collapsed.
             tripActions()
@@ -1376,33 +1439,81 @@ fun ConnectedTrip(
             onDismissRequest = { verify = false },
             title = { Text("核对乘客手机尾号") },
             text = {
+                val pinFocus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { pinFocus.requestFocus() }
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    Text("请和乘客核对后四位。", fontSize = 13.sp, color = Muted)
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        tail,
-                        {
+                    Text("请和乘客核对手机号后四位，输入后自动核验上车。", fontSize = 13.sp, color = Muted)
+                    Spacer(Modifier.height(14.dp))
+                    BasicTextField(
+                        value = tail,
+                        onValueChange = {
                             tail = it.filter(Char::isDigit).take(4)
                             verifyError = null
                         },
                         singleLine = true,
-                        label = { Text("手机尾号") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        isError = verifyError != null,
-                        supportingText = { verifyError?.let { Text(it) } },
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.Transparent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(pinFocus)
+                            .semantics { contentDescription = "手机尾号" },
+                        decorationBox = {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { pinFocus.requestFocus() },
+                                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                            ) {
+                                repeat(4) { idx ->
+                                    val ch = tail.getOrNull(idx)?.toString()
+                                    val filled = ch != null
+                                    val active = idx == tail.length.coerceAtMost(3) && tail.length < 4
+                                    Box(
+                                        Modifier
+                                            .size(width = 52.dp, height = 56.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (filled) BrandMist else SurfaceMuted)
+                                            .border(
+                                                width = if (active) 2.dp else 1.dp,
+                                                color = if (verifyError != null) Danger else if (active || filled) Green else Line,
+                                                shape = RoundedCornerShape(12.dp),
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = ch ?: "•",
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (filled) Ink else DisabledText,
+                                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                                        )
+                                    }
+                                }
+                            }
+                        },
                     )
+                    verifyError?.let {
+                        Text(
+                            it,
+                            color = Danger,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
+                    }
                 }
             },
             confirmButton = {
-                CoreTextButton(
+                PrimaryButton(
+                    "确认上车 · 开始行程",
                     enabled = !tripBusy && order.mayAdvanceFrom(Stage.ARRIVED) && tail.length == 4,
+                    modifier = Modifier.widthIn(min = 168.dp),
                     onClick = {
                         val current = store.state.value.orders.find { it.id == order.id }
                         if (tripBusy || current?.mayAdvanceFrom(Stage.ARRIVED) != true) {
                             verify = false
                             onMessage("订单状态已更新，请刷新后再操作")
                             store.refresh()
-                            return@CoreTextButton
+                            return@PrimaryButton
                         }
                         store.perform(
                             "order.advance",
@@ -1412,16 +1523,15 @@ fun ConnectedTrip(
                             verify = false
                             navigateForNewLeg(context, store, order.id, Stage.ARRIVED, onNavigate)
                         }
-                    }
-                ) {
-                    Text("确认上车")
-                }
+                    },
+                )
             },
             dismissButton = { CoreTextButton(onClick = { verify = false }) { Text("暂未接到") } },
         )
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun ConnectedBid(
     order: DriverOrder,
     store: ConnectedStore,
@@ -1430,8 +1540,32 @@ fun ConnectedBid(
 ) {
     var amount by rememberSaveable(order.id) { mutableStateOf(money(order.fare)) }
     var estimate by remember { mutableStateOf<JSONObject?>(null) }
+    var estimating by remember { mutableStateOf(false) }
+    var estimateNote by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf(false) }
     var fieldError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(amount, order.id) {
+        val cents = runCatching { DriverRules.cents(amount) }.getOrNull()
+        if (cents == null || LocalApi.token.isBlank()) {
+            estimate = null
+            estimating = false
+            return@LaunchedEffect
+        }
+        estimating = true
+        estimateNote = null
+        delay(400)
+        try {
+            val res = LocalApi.request("GET", "/api/orders/${order.id}/estimate?amount=$cents")
+            estimate = res.optJSONObject("estimate") ?: res.optJSONObject("result") ?: res
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            estimate = null
+            estimateNote = e.message ?: "暂未获取到收入预估"
+        } finally {
+            estimating = false
+        }
+    }
     Column(Modifier.fillMaxSize().imePadding()) {
         PageHeader("参与竞价", onBack)
         LazyColumn(
@@ -1456,7 +1590,7 @@ fun ConnectedBid(
                         amount,
                         {
                             amount = it
-                            estimate = null
+                            fieldError = null
                         },
                         label = { Text("报价金额（元）") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -1464,26 +1598,48 @@ fun ConnectedBid(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    CoreTextButton(
-                        onClick = {
-                            runCatching { DriverRules.cents(amount) }
-                                .onSuccess { cents ->
-                                    store.query("/api/orders/${order.id}/estimate?amount=$cents") {
-                                        estimate =
-                                            it.optJSONObject("estimate")
-                                                ?: it.optJSONObject("result")
-                                                ?: it
-                                    }
-                                }
-                                .onFailure { fieldError = it.message }
-                        }
+                    Spacer(Modifier.height(12.dp))
+                    val currentCents = runCatching { DriverRules.cents(amount) }.getOrNull()
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("获取服务端收入预估")
+                        listOf("-10元" to -1000L, "-5元" to -500L, "参考价" to 0L, "+5元" to 500L, "+10元" to 1000L).forEach { (chipLabel, delta) ->
+                            val targetCents = (order.fare + delta).coerceIn(100L, 500000L)
+                            val selected = currentCents == targetCents
+                            Surface(
+                                onClick = {
+                                    amount = money(targetCents)
+                                    fieldError = null
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) Pale else SurfaceMuted,
+                                border = BorderStroke(1.dp, if (selected) Green else Line),
+                            ) {
+                                Text(
+                                    chipLabel,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) GreenStrong else Ink,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
                     }
-                    estimate?.let { e ->
-                        DetailRow("订单金额", "¥ ${money(e.optLong("fare"))}")
-                        DetailRow("预计服务费", "¥ ${money(e.optLong("fee"))}")
-                        DetailRow("预计收入", "¥ ${money(e.optLong("income"))}", Green)
+                    Spacer(Modifier.height(12.dp))
+                    if (estimating) {
+                        Text("正在计算预计收入…", fontSize = 13.sp, color = Muted)
+                    } else if (estimate != null) {
+                        estimate?.let { e ->
+                            DetailRow("订单金额", "¥ ${money(e.optLong("fare"))}")
+                            DetailRow("预计服务费", "¥ ${money(e.optLong("fee"))}")
+                            DetailRow("预计收入", "¥ ${money(e.optLong("income"))}", Green)
+                        }
+                    } else {
+                        estimateNote?.let {
+                            Text(it, fontSize = 13.sp, color = Muted)
+                        }
                     }
                 }
             }
@@ -2039,8 +2195,8 @@ fun ConnectedWallet(store: ConnectedStore, state: DriverState, navigate: (String
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Text("申请提现", color = GreenStrong, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Glyph("right", GreenStrong, Modifier.size(14.dp))
+                                Text("申请提现", color = Color(0xFF00695C), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Glyph("right", Color(0xFF00695C), Modifier.size(14.dp))
                             }
                         }
                     }

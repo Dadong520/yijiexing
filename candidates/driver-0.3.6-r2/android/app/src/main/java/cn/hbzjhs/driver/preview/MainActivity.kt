@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -521,7 +522,6 @@ private fun ConnectedApp(store: ConnectedStore, state: DriverState) {
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             // Reserve space above the trip instead of overlaying its fixed actions.
             topBar = {
-                if (route.startsWith("detail:")) SnackbarHost(snackbar)
                 if (state.loggedIn && state.activeOrder == null && route == "root" &&
                     (tab == 0 || tab == 3) && !chromeHidden
                 ) {
@@ -640,6 +640,16 @@ private fun ConnectedApp(store: ConnectedStore, state: DriverState) {
             }
         }
         }
+        if (route.startsWith("detail:")) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(top = 8.dp, start = 12.dp, end = 12.dp),
+            ) {
+                SnackbarHost(snackbar)
+            }
+        }
         if (loading)
             Box(
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = .08f)).clickable(
@@ -650,13 +660,15 @@ private fun ConnectedApp(store: ConnectedStore, state: DriverState) {
             ) {
                 Surface(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                    color = Color.White,
+                    color = SurfaceColor,
+                    contentColor = Ink,
+                    border = BorderStroke(0.5.dp, Line),
                     shadowElevation = 4.dp,
                 ) {
                     Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(23.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(23.dp), strokeWidth = 2.dp, color = Green)
                         Column(Modifier.padding(start = 12.dp).widthIn(max = 240.dp)) {
-                            Text(if (waitingForCloud) "云端服务正在响应…" else "正在处理…")
+                            Text(if (waitingForCloud) "云端服务正在响应…" else "正在处理…", color = Ink)
                             if (waitingForCloud)
                                 Text(
                                     "首次使用可能需要启动，请稍候；请勿重复提交支付或提现。",
