@@ -105,7 +105,8 @@
     "UIV-20261204-01",
     "UXP-20261204-01",
     "UXD-20261204-01",
-    "DSD-20261204-01"
+    "DSD-20261204-01",
+    "DUP-20261204-01"
   ],
   "releaseOwner": "coordinator",
   "policy": "作者提交→自测→独立验收→协调者合并→部署回读；无业务验收PASS不发布",
@@ -134,15 +135,15 @@
     "coordination/archive/2026-10-26/AUTH-20261026-02.json"
   ],
   "memoryProtocolVersion": "2026-10-26-v3",
-  "currentStage": "DSD_COMPLETE_PUBLISHED",
+  "currentStage": "DUP_COMPLETE_PUBLISHED",
   "roleAssignments": {
-    "coordinator": "IDLE; DSD-20261204-01 published and public readback verified",
+    "coordinator": "IDLE; DUP-20261204-01 published and readback verified",
     "backend": "IDLE; DSD-20261204-01 backend non-author PASS",
-    "frontend": "IDLE; DSD-20261204-01 global appearance delivered",
+    "frontend": "IDLE; DUP-20261204-01 update recovery implemented and reviewed",
     "antigravity": "IDLE; UIF-20261120-01 accepted and published",
     "expert": "IDLE; configuration verified, SDK auth recovered; user deferred actual device test",
     "claude": "IDLE; account restriction returned by official CLI"
   },
   "collaborationDecision": "2026-11-11 user authorized parallel execution across backend & frontend visible Codex sessions using gpt-6.1-sol; non-author cross-review and root release",
-  "updatedAt": "2026-12-04T18:24:59.682644+08:00"
+  "updatedAt": "2026-12-04T23:23:33.807558+08:00"
 }
