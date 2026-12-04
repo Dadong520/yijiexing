@@ -1,0 +1,32 @@
+{
+  "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4",
+  "tlsVerified": true,
+  "downloads": {
+    "passenger": {
+      "http": 200,
+      "fullDownload": true,
+      "bytes": 42707013,
+      "sha256": "053476ac429c24691bb890523aedadf1d9b04c7c30e31be325c9b19b9cb78486",
+      "versionCode": 31,
+      "url": "https://yijiexing-demo.hbzjhs.xyz/download-passenger.apk",
+      "seconds": 3.24
+    },
+    "driver": {
+      "http": 200,
+      "fullDownload": true,
+      "bytes": 115553518,
+      "sha256": "89ac4d3d9b038d86a8aea37d5b5deefe0d9c12d51894cad4620c0142c9780a8b",
+      "versionCode": 35,
+      "url": "https://yijiexing-demo.hbzjhs.xyz/download.apk",
+      "seconds": 8.51
+    }
+  },
+  "manifest": {
+    "http": 200,
+    "cacheControl": "no-store",
+    "url": "https://yijiexing-demo.hbzjhs.xyz/download-manifest.json"
+  },
+  "healthHttp": 200,
+  "adminHttp": 200,
+  "status": "PASS"
+}

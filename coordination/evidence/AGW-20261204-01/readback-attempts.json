@@ -1,0 +1,7 @@
+[
+  {
+    "buildId": "bcb72b87-7c73-42fa-b3c9-20b46684cac8",
+    "status": "FAILURE",
+    "reason": "Readback container lacked python3 in PATH; step never started. Replaced with official Python image and corrected admin URL to actual demo-admin domain."
+  }
+]

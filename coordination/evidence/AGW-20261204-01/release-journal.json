@@ -1,0 +1,54 @@
+{
+  "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4",
+  "events": [
+    {
+      "source": "gs://yijiexing-demo-state-491829048305/distribution/yijiexing-cloud.apk#1796397620285868",
+      "destination": "gs://yijiexing-demo-state-491829048305/distribution/archive/AGW-20261204-01/yijiexing-cloud.apk",
+      "generation": "1796401720593947",
+      "md5_hash": "uxZmvcf0ENyInU2vSwH+dg=="
+    },
+    {
+      "source": "gs://yijiexing-demo-state-491829048305/distribution/yijiexing-passenger.apk#1796374782462699",
+      "destination": "gs://yijiexing-demo-state-491829048305/distribution/archive/AGW-20261204-01/yijiexing-passenger.apk",
+      "generation": "1796401726356566",
+      "md5_hash": "RmgbOn48oawucum/vUXTjw=="
+    },
+    {
+      "source": "gs://yijiexing-demo-state-491829048305/distribution/manifest.json#1796397633906072",
+      "destination": "gs://yijiexing-demo-state-491829048305/distribution/archive/AGW-20261204-01/manifest.json",
+      "generation": "1796401732953817",
+      "md5_hash": "/fa+lR7WQ6ffxFeNRe/wsA=="
+    },
+    {
+      "source": "/tmp/agw-native-20261205/paused-manifest.json",
+      "destination": "gs://yijiexing-demo-state-491829048305/distribution/manifest.json",
+      "generation": "1796401739217555",
+      "md5_hash": "ioBVTJHZ/KisuC8CPeAvEQ=="
+    },
+    {
+      "source": "gs://yijiexing-demo-state-491829048305/distribution/candidates/AGW-20261204-01/3a0ce824/passenger31.apk#1796401186478275",
+      "destination": "gs://yijiexing-demo-state-491829048305/distribution/yijiexing-passenger.apk",
+      "generation": "1796401744691894",
+      "md5_hash": "xaiOj2T8FEWDC3iwNamg0w=="
+    },
+    {
+      "source": "gs://yijiexing-demo-state-491829048305/distribution/candidates/AGW-20261204-01/3a0ce824/driver35.apk#1796401218555059",
+      "destination": "gs://yijiexing-demo-state-491829048305/distribution/yijiexing-cloud.apk",
+      "generation": "1796401750284163",
+      "md5_hash": "xXXaG96lLI5+BK84fx6tow=="
+    },
+    {
+      "source": "/tmp/agw-native-20261205/manifest.json",
+      "destination": "gs://yijiexing-demo-state-491829048305/distribution/manifest.json",
+      "generation": "1796401756565463",
+      "md5_hash": "vlpsy1usu4eo04YsZOATVw=="
+    }
+  ],
+  "startedAt": "2026-12-05T00:28:26.833915+08:00",
+  "status": "PUBLISHED_PENDING_HTTPS_READBACK",
+  "manifestGeneration": "1796401756565463",
+  "versions": {
+    "passenger": 31,
+    "driver": 35
+  }
+}

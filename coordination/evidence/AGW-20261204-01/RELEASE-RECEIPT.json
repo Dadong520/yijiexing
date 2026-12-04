@@ -1,0 +1,152 @@
+{
+  "task": "AGW-20261204-01",
+  "status": "COMPLETE",
+  "acceptance": "PASS",
+  "checkedAt": "2026-12-05T00:35:57.957486+08:00",
+  "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4",
+  "upstreamSha": "02bbda9ecceda4301d1d2dcaf2dfefe5599d7123",
+  "productPr": 74,
+  "productMergeSha": "a94dde634d489ac1b1b0f24a273327e62b65c771",
+  "project": "yijiexing-driver-demo-1023",
+  "region": "us-west1",
+  "releaseManifest": {
+    "passenger": {
+      "versionCode": 31,
+      "versionName": "1.1.29-experience",
+      "downloadPath": "/download-passenger.apk",
+      "sha256": "053476ac429c24691bb890523aedadf1d9b04c7c30e31be325c9b19b9cb78486",
+      "bytes": 42707013,
+      "notes": "优化预约叫车、切城、订单返回、费用明细及手动检查更新。",
+      "forceUpdate": false
+    },
+    "driver": {
+      "versionCode": 35,
+      "versionName": "0.3.32-cloud",
+      "downloadPath": "/download.apk",
+      "sha256": "89ac4d3d9b038d86a8aea37d5b5deefe0d9c12d51894cad4620c0142c9780a8b",
+      "bytes": 115553518,
+      "notes": "优化夜间显示、订单和钱包交互，修复尾号输入并保护竞价预估会话。",
+      "forceUpdate": false
+    }
+  },
+  "httpsReadback": {
+    "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4",
+    "tlsVerified": true,
+    "downloads": {
+      "passenger": {
+        "http": 200,
+        "fullDownload": true,
+        "bytes": 42707013,
+        "sha256": "053476ac429c24691bb890523aedadf1d9b04c7c30e31be325c9b19b9cb78486",
+        "versionCode": 31,
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download-passenger.apk",
+        "seconds": 3.24
+      },
+      "driver": {
+        "http": 200,
+        "fullDownload": true,
+        "bytes": 115553518,
+        "sha256": "89ac4d3d9b038d86a8aea37d5b5deefe0d9c12d51894cad4620c0142c9780a8b",
+        "versionCode": 35,
+        "url": "https://yijiexing-demo.hbzjhs.xyz/download.apk",
+        "seconds": 8.51
+      }
+    },
+    "manifest": {
+      "http": 200,
+      "cacheControl": "no-store",
+      "url": "https://yijiexing-demo.hbzjhs.xyz/download-manifest.json"
+    },
+    "healthHttp": 200,
+    "adminHttp": 200,
+    "status": "PASS"
+  },
+  "publicProofBuildId": "8da3451c-5972-4815-b66f-0f938128081a",
+  "cloud": {
+    "servicesUnchanged": true,
+    "services": {
+      "driver-demo": {
+        "revision": "driver-demo-dsd-b1104ce55",
+        "specSha256": "93d7cfe7f97a006acddc298910fa3db0a1ee6779870731e05a196d93b58bc15a",
+        "iamSha256": "283b16eb4e4f82142ed1981a5a7abbf4f3368b765d75e85216706d7d5f4f8426"
+      },
+      "driver-admin": {
+        "revision": "driver-admin-ui2-a92a2cc",
+        "specSha256": "035a63cda236d3d97779ff3fb268366ce624aaf8a4db096ecaf2626ec7c50a6b",
+        "iamSha256": "b027303221f99da4a53abc6f08be531edcd3e580438df9f626a6d443c26612bf"
+      }
+    }
+  },
+  "distribution": {
+    "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4",
+    "events": [
+      {
+        "source": "gs://yijiexing-demo-state-491829048305/distribution/yijiexing-cloud.apk#1796397620285868",
+        "destination": "gs://yijiexing-demo-state-491829048305/distribution/archive/AGW-20261204-01/yijiexing-cloud.apk",
+        "generation": "1796401720593947",
+        "md5_hash": "uxZmvcf0ENyInU2vSwH+dg=="
+      },
+      {
+        "source": "gs://yijiexing-demo-state-491829048305/distribution/yijiexing-passenger.apk#1796374782462699",
+        "destination": "gs://yijiexing-demo-state-491829048305/distribution/archive/AGW-20261204-01/yijiexing-passenger.apk",
+        "generation": "1796401726356566",
+        "md5_hash": "RmgbOn48oawucum/vUXTjw=="
+      },
+      {
+        "source": "gs://yijiexing-demo-state-491829048305/distribution/manifest.json#1796397633906072",
+        "destination": "gs://yijiexing-demo-state-491829048305/distribution/archive/AGW-20261204-01/manifest.json",
+        "generation": "1796401732953817",
+        "md5_hash": "/fa+lR7WQ6ffxFeNRe/wsA=="
+      },
+      {
+        "source": "/tmp/agw-native-20261205/paused-manifest.json",
+        "destination": "gs://yijiexing-demo-state-491829048305/distribution/manifest.json",
+        "generation": "1796401739217555",
+        "md5_hash": "ioBVTJHZ/KisuC8CPeAvEQ=="
+      },
+      {
+        "source": "gs://yijiexing-demo-state-491829048305/distribution/candidates/AGW-20261204-01/3a0ce824/passenger31.apk#1796401186478275",
+        "destination": "gs://yijiexing-demo-state-491829048305/distribution/yijiexing-passenger.apk",
+        "generation": "1796401744691894",
+        "md5_hash": "xaiOj2T8FEWDC3iwNamg0w=="
+      },
+      {
+        "source": "gs://yijiexing-demo-state-491829048305/distribution/candidates/AGW-20261204-01/3a0ce824/driver35.apk#1796401218555059",
+        "destination": "gs://yijiexing-demo-state-491829048305/distribution/yijiexing-cloud.apk",
+        "generation": "1796401750284163",
+        "md5_hash": "xXXaG96lLI5+BK84fx6tow=="
+      },
+      {
+        "source": "/tmp/agw-native-20261205/manifest.json",
+        "destination": "gs://yijiexing-demo-state-491829048305/distribution/manifest.json",
+        "generation": "1796401756565463",
+        "md5_hash": "vlpsy1usu4eo04YsZOATVw=="
+      }
+    ],
+    "startedAt": "2026-12-05T00:28:26.833915+08:00",
+    "status": "PUBLISHED_PENDING_HTTPS_READBACK",
+    "manifestGeneration": "1796401756565463",
+    "versions": {
+      "passenger": 31,
+      "driver": 35
+    }
+  },
+  "tests": {
+    "passenger": 95,
+    "driver": 164,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "independentSourceReview": "backend/P2-FINAL-REVIEW.json",
+    "projectGateRun": 47374717145,
+    "native": "NATIVE-ACCEPTANCE.json"
+  },
+  "resourceCleanup": "resources.json",
+  "limits": [
+    "Native scenarios used an isolated emulator with synthetic accounts/GPS and local TLS; original signed APKs.",
+    "No physical phone/OEM or road navigation verification. Map external requests intentionally restricted during native fixture.",
+    "Payments/withdrawals/invoicing remain simulated; no bank/tax integration.",
+    "Release writes only distribution objects; no business-data comparison or unchanged business snapshot claim."
+  ],
+  "publicationComplete": true
+}

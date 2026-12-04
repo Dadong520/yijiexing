@@ -1,0 +1,79 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.7/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:buildKotlinToolingMetadata UP-TO-DATE
+> Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preExperienceBuild UP-TO-DATE
+> Task :app:generateExperienceBuildConfig UP-TO-DATE
+> Task :app:checkExperienceAarMetadata UP-TO-DATE
+> Task :app:generateExperienceResValues UP-TO-DATE
+> Task :app:mapExperienceSourceSetPaths UP-TO-DATE
+> Task :app:generateExperienceResources UP-TO-DATE
+> Task :app:mergeExperienceResources UP-TO-DATE
+> Task :app:packageExperienceResources UP-TO-DATE
+> Task :app:parseExperienceLocalResources UP-TO-DATE
+> Task :app:createExperienceCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksExperience UP-TO-DATE
+> Task :app:processExperienceMainManifest UP-TO-DATE
+> Task :app:processExperienceManifest UP-TO-DATE
+> Task :app:processExperienceManifestForPackage UP-TO-DATE
+> Task :app:processExperienceResources UP-TO-DATE
+> Task :app:javaPreCompileExperience UP-TO-DATE
+> Task :app:preExperienceUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileExperienceUnitTest UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:mergeExperienceJniLibFolders UP-TO-DATE
+> Task :app:mergeExperienceNativeLibs UP-TO-DATE
+> Task :app:stripExperienceDebugSymbols UP-TO-DATE
+> Task :app:extractExperienceNativeSymbolTables UP-TO-DATE
+> Task :app:mergeExperienceNativeDebugMetadata NO-SOURCE
+> Task :app:checkExperienceDuplicateClasses UP-TO-DATE
+> Task :app:mergeExperienceStartupProfile UP-TO-DATE
+> Task :app:desugarExperienceFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexExperience UP-TO-DATE
+> Task :app:mergeExperienceArtProfile UP-TO-DATE
+> Task :app:mergeExperienceShaders UP-TO-DATE
+> Task :app:compileExperienceShaders NO-SOURCE
+> Task :app:generateExperienceAssets UP-TO-DATE
+> Task :app:mergeExperienceAssets UP-TO-DATE
+> Task :app:compressExperienceAssets UP-TO-DATE
+> Task :app:extractExperienceVersionControlInfo UP-TO-DATE
+> Task :app:optimizeExperienceResources UP-TO-DATE
+> Task :app:collectExperienceDependencies UP-TO-DATE
+> Task :app:sdkExperienceDependencyData UP-TO-DATE
+> Task :app:validateSigningExperience UP-TO-DATE
+> Task :app:writeExperienceAppMetadata UP-TO-DATE
+> Task :app:writeExperienceSigningConfigVersions UP-TO-DATE
+
+> Task :app:compileExperienceKotlin
+w: file:///Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205/candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/CoreScreens.kt:701:5 Parameter 'onOrders' is never used
+w: file:///Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205/candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/CoreScreens.kt:702:5 Parameter 'onWallet' is never used
+w: file:///Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205/candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/CoreScreens.kt:2180:21 Parameter 'store' is never used
+w: file:///Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205/candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/UiKit.kt:103:43 'List: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.List
+w: file:///Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205/candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/UiKit.kt:105:34 'ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ArrowBack
+w: file:///Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205/candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/UiKit.kt:106:35 'KeyboardArrowRight: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.KeyboardArrowRight
+w: file:///Users/dongge/.codex/tmp/yijiexing-ux-polish-20261205/candidates/driver-0.3.6-r2/android/app/src/main/java/cn/hbzjhs/driver/preview/UiKit.kt:125:34 'ExitToApp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ExitToApp
+
+> Task :app:compileExperienceJavaWithJavac UP-TO-DATE
+> Task :app:processExperienceJavaRes UP-TO-DATE
+> Task :app:generateExperienceLintVitalReportModel
+> Task :app:bundleExperienceClassesToRuntimeJar
+> Task :app:bundleExperienceClassesToCompileJar
+> Task :app:dexBuilderExperience
+> Task :app:mergeExperienceGlobalSynthetics UP-TO-DATE
+> Task :app:mergeExperienceJavaResource UP-TO-DATE
+> Task :app:compileExperienceUnitTestKotlin
+> Task :app:compileExperienceUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processExperienceUnitTestJavaRes UP-TO-DATE
+> Task :app:testExperienceUnitTest
+> Task :app:mergeDexExperience
+> Task :app:compileExperienceArtProfile
+> Task :app:lintVitalAnalyzeExperience
+> Task :app:packageExperience
+> Task :app:createExperienceApkListingFileRedirect UP-TO-DATE
+> Task :app:lintVitalReportExperience UP-TO-DATE
+> Task :app:lintVitalExperience
+> Task :app:assembleExperience
+
+BUILD SUCCESSFUL in 1m 19s
+57 actionable tasks: 13 executed, 44 up-to-date

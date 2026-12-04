@@ -1,0 +1,8 @@
+{
+  "emulator": "emulator-5580",
+  "mode": "read-only AVD with temporary writable system",
+  "emulatorStop": "adb emu kill returned OK",
+  "fixtureStop": "owned local TLS fixture listener terminated",
+  "localSyntheticTokensAndTlsPrivateKey": "removed",
+  "cloudRunKeptRunning": "automatic/min0/max1 request billing; no keepalive or pause performed"
+}

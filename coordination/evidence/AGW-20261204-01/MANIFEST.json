@@ -1,0 +1,20 @@
+{
+  "passenger": {
+    "versionCode": 31,
+    "versionName": "1.1.29-experience",
+    "downloadPath": "/download-passenger.apk",
+    "sha256": "053476ac429c24691bb890523aedadf1d9b04c7c30e31be325c9b19b9cb78486",
+    "bytes": 42707013,
+    "notes": "优化预约叫车、切城、订单返回、费用明细及手动检查更新。",
+    "forceUpdate": false
+  },
+  "driver": {
+    "versionCode": 35,
+    "versionName": "0.3.32-cloud",
+    "downloadPath": "/download.apk",
+    "sha256": "89ac4d3d9b038d86a8aea37d5b5deefe0d9c12d51894cad4620c0142c9780a8b",
+    "bytes": 115553518,
+    "notes": "优化夜间显示、订单和钱包交互，修复尾号输入并保护竞价预估会话。",
+    "forceUpdate": false
+  }
+}

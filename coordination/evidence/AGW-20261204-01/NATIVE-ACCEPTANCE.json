@@ -1,0 +1,28 @@
+{
+  "sourceSha": "3a0ce8240f140253d2b45e460a9aff5b419e12e4",
+  "checkedAt": "2026-12-05T00:27:41.613689+08:00",
+  "status": "PASS",
+  "environment": "isolated read-only emulator-5580, signed non-debuggable APKs, local TLS fixture only; synthetic API GPS and accounts",
+  "checks": {
+    "passenger30to31": "PASS: original published30 hash verified, actual in-app download and progress, unknown-source settings, system installer, installed31",
+    "driver34to35": "PASS: original published34 hash verified, actual in-app download and progress, unknown-source settings, system installer, installed35",
+    "driverPin": "PASS: focus, input123 then deletion to12, wrong9999 server rejected and kept ARRIVED, corrected phone tail moved shared order toTRIP",
+    "driverPinReuse": "PIN handler/decoration is unchanged between native-tested044220c and final3a0ce824; P2 changes driver login/home/order labels, not PIN",
+    "passengerReservation": "PASS: preset2hours updates selected scheduled time; city dialog renders enabled cities",
+    "passengerOrderReturn": "PASS: order list detail returns to orders",
+    "passengerPayment": "PASS: frozen amount17.46 confirmed through native simulated pay; isolated shared order DONE",
+    "passengerManual": "PASS: current31 latest; synthetic next32 prompts; withdrawn{} reports failure and removes stale prompt; restore31 reports latest",
+    "navigationExit": "PASS: exit capsule returns from full-screen navigation privacy screen; actual road navigation NOT_RUN",
+    "driverP2LoginAndWallet": "PASS: final35 three-account login, latest-version status, night wallet settlement card, simulated posted-order tab and counts rendered; screenshots21/22"
+  },
+  "notRun": [
+    "real phone/OEM",
+    "real road navigation",
+    "real payment/bank/tax systems",
+    "pending manual event during app process death"
+  ],
+  "limitations": [
+    "Map tiles/SDK networking intentionally unavailable through restricted local proxy; no claim of real map success.",
+    "Synthetic next32 was for check/withdrawal only; not an APK or public release."
+  ]
+}
