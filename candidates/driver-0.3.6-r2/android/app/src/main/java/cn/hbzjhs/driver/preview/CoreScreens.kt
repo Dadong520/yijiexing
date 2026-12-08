@@ -661,8 +661,8 @@ fun ConnectedHome(
                             val hint = when {
                                 order.kind == OrderKind.BID -> null
                                 availability == GrabAvailability.COMPETING ->
-                                    running?.let { "5 秒竞抢等待中 · 约 ${it.seconds} 秒后公布派单结果" } ?: "5 秒竞抢等待中 · 正在汇总周边司机"
-                                availability == GrabAvailability.CLOSED_WAITING -> "本轮 5 秒竞抢已结束 · 正在等待服务端派单"
+                                    running?.let { "5 秒竞抢进行中 · 约 ${it.seconds} 秒后同步结果" } ?: "5 秒竞抢已截止 · 正在同步派单结果…"
+                                availability == GrabAvailability.CLOSED_WAITING -> "5 秒竞抢已截止 · 正在同步派单结果…"
                                 order.competition?.status == "OPEN" ->
                                     "5 秒公平竞抢中 · 剩 ${running?.seconds ?: 0} 秒（最近合格司机获派）"
                                 order.shared && order.competition != null -> "点击立即加入 5 秒公平竞抢 · 距乘客更近优先获派"
@@ -1064,10 +1064,10 @@ fun ConnectedTrip(
             contentPadding = PaddingValues(
                 start = Gap.L,
                 end = Gap.L,
-                top = Gap.M,
-                bottom = if (showContactFab) 72.dp else Gap.XL,
+                top = Gap.S,
+                bottom = if (showContactFab) 64.dp else Gap.M,
             ),
-            verticalArrangement = Arrangement.spacedBy(Gap.M),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { SharedParticipationNotice(order) }
             if (order.stage == Stage.AVAILABLE && order.competition != null && order.kind != OrderKind.BID)
@@ -1163,8 +1163,8 @@ fun ConnectedTrip(
                         Spacer(Modifier.weight(1f))
                         Pill(order.stage.title)
                     }
-                    Spacer(Modifier.height(18.dp))
-                    RouteStops(order)
+                    Spacer(Modifier.height(10.dp))
+                    RouteStops(order, prominent = true)
                     Spacer(Modifier.height(14.dp))
                     Text("订单金额", fontSize = 13.sp, color = Muted)
                     Text(
@@ -1362,6 +1362,8 @@ fun ConnectedTrip(
                     order.participationCancelled,
                 ),
                 collapsedLabel = "显示行程操作",
+                halfMapFraction = 0.66f,
+                minHalfContent = 124.dp,
                 initialValue = if (order.stage == Stage.PICKUP) MapPanelValue.Collapsed else MapPanelValue.Half,
                 map = { mapModifier ->
                     InAppNavigationPanel(
@@ -1378,7 +1380,7 @@ fun ConnectedTrip(
                 Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = Gap.L, end = Gap.L, top = Gap.S, bottom = if (showContactFab) 72.dp else Gap.M),
+                        contentPadding = PaddingValues(start = Gap.L, end = Gap.L, top = Gap.S, bottom = if (showContactFab) 64.dp else Gap.M),
                         verticalArrangement = Arrangement.spacedBy(Gap.M),
                     ) {
                         item { SharedParticipationNotice(order) }
@@ -1391,7 +1393,7 @@ fun ConnectedTrip(
                             }
                         // One list only: in TRIP the waypoint card (with its confirm buttons) shows the stops.
                         if (order.stage == Stage.TRIP && order.waypoints.isNotEmpty()) item { TripWaypoints(order, store, onMessage) }
-                        else item { SheetCard { RouteStops(order, compact = true) } }
+                        else item { SheetCard { RouteStops(order, compact = true, prominent = true) } }
                         if (order.shared && order.passengerRemark.isNotBlank()) item { SheetCard { PassengerRemarkLine(order) } }
                         item { DriverTripDistanceCard(order.id, order.stage.name, store, onRelocate = { navigate("relocate") }) }
                         if (order.stage == Stage.ARRIVED)
@@ -1449,6 +1451,8 @@ fun ConnectedTrip(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 attentionKey = listOf(order.stage, hasPendingWaypoints, distancePending, order.canCancel),
                 collapsedLabel = "显示行程操作",
+                halfMapFraction = 0.66f,
+                minHalfContent = 124.dp,
                 map = { mapModifier -> NativeMap(mapModifier, order) },
                 bottomBar = tripActions,
             ) {
@@ -1484,6 +1488,7 @@ fun ConnectedTrip(
             text = {
                 val pinFocus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { pinFocus.requestFocus() }
+                LaunchedEffect(verifyError) { if (verifyError != null) pinFocus.requestFocus() }
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     Text("请和乘客核对手机号后四位，输入后点击确认核验上车。", fontSize = 13.sp, color = Muted)
                     Spacer(Modifier.height(14.dp))
@@ -1566,7 +1571,10 @@ fun ConnectedTrip(
                         store.perform(
                             "order.advance",
                             JSONObject().put("id", order.id).put("phoneTail", tail).put("expectedStage", Stage.ARRIVED.name),
-                            onFailure = { verifyError = it },
+                            onFailure = {
+                                verifyError = it
+                                tail = ""
+                            },
                         ) {
                             verify = false
                             navigateForNewLeg(context, store, order.id, Stage.ARRIVED, onNavigate)
@@ -2174,12 +2182,8 @@ fun ConnectedOrders(
     }
 }
 
-private const val WALLET_PREVIEW_ROWS = 3
-
 @Composable
 fun ConnectedWallet(store: ConnectedStore, state: DriverState, navigate: (String) -> Unit) {
-    var settlementExpanded by rememberSaveable { mutableStateOf(false) }
-    var entriesExpanded by rememberSaveable { mutableStateOf(false) }
     var walletTab by rememberSaveable { mutableStateOf(0) }
     LazyColumn(
         contentPadding = PaddingValues(horizontal = Gap.L, vertical = Gap.M),
@@ -2275,12 +2279,10 @@ fun ConnectedWallet(store: ConnectedStore, state: DriverState, navigate: (String
         if (walletTab == 0 && settledOrders.isEmpty())
             item { EmptyState("orders", "暂无入账记录", "共享订单完成并由服务端结算后，会显示在这里") }
         if (walletTab == 0 && settledOrders.isNotEmpty()) {
-            // Only the latest few rows are shown by default so the list never grows without bound.
-            val shownSettled = if (settlementExpanded) settledOrders else settledOrders.take(WALLET_PREVIEW_ROWS)
             item { Text("支付与退款均为模拟记账", fontSize = DriverType.Caption, color = Muted) }
             item {
                 SheetCard {
-                    shownSettled.forEachIndexed { i, order ->
+                    settledOrders.forEachIndexed { i, order ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { navigate("detail:${order.id}") }.padding(vertical = Gap.S),
                             verticalAlignment = Alignment.CenterVertically,
@@ -2306,12 +2308,8 @@ fun ConnectedWallet(store: ConnectedStore, state: DriverState, navigate: (String
                                 )
                             Glyph("right", Muted, Modifier.size(16.dp))
                         }
-                        if (i < shownSettled.lastIndex) HorizontalDivider(color = Line)
+                        if (i < settledOrders.lastIndex) HorizontalDivider(color = Line)
                     }
-                    if (settledOrders.size > WALLET_PREVIEW_ROWS)
-                        CoreTextButton(onClick = { settlementExpanded = !settlementExpanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (settlementExpanded) "收起" else "展开全部 ${settledOrders.size} 笔", color = Green, fontSize = 14.sp)
-                        }
                 }
             }
         }
@@ -2324,9 +2322,8 @@ fun ConnectedWallet(store: ConnectedStore, state: DriverState, navigate: (String
             }
         else if (walletTab == 1)
             item {
-                val shownEntries = if (entriesExpanded) state.entries else state.entries.take(WALLET_PREVIEW_ROWS)
                 SheetCard {
-                    shownEntries.forEachIndexed { i, e ->
+                    state.entries.forEachIndexed { i, e ->
                         val income = e.amount >= 0
                         Row(Modifier.fillMaxWidth().padding(vertical = Gap.M), verticalAlignment = Alignment.CenterVertically) {
                             Box(
@@ -2358,12 +2355,8 @@ fun ConnectedWallet(store: ConnectedStore, state: DriverState, navigate: (String
                                 color = if (income) Success else Ink,
                             )
                         }
-                        if (i < shownEntries.lastIndex) HorizontalDivider(color = Line)
+                        if (i < state.entries.lastIndex) HorizontalDivider(color = Line)
                     }
-                    if (state.entries.size > WALLET_PREVIEW_ROWS)
-                        CoreTextButton(onClick = { entriesExpanded = !entriesExpanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (entriesExpanded) "收起" else "展开全部 ${state.entries.size} 条", color = Green, fontSize = 14.sp)
-                        }
                 }
             }
         item { Text("演示账户资金用于联调，不产生真实银行交易。", color = Muted, fontSize = 13.sp) }

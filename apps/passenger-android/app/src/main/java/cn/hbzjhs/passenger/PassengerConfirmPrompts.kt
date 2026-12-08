@@ -58,6 +58,8 @@ private fun JSONObject.confirmPrompt(account: String, now: Instant): ConfirmProm
       prompt("continue", "司机已取消接驾", "您可以继续呼叫其他司机，或取消此次行程。", "去处理")
     optBoolean("destinationPending") && stage in listOf("PICKUP", "ARRIVED") ->
       prompt("destination", "请补充目的地", "司机需要目的地才能开始行程，请补充并确认体验估价。", "去补充")
+    stage == "ARRIVED" ->
+      prompt("arrived", "司机已到达上车点", "司机已到达上车点等候，请核对车牌尽快上车，并向司机报乘车手机号尾号。", "去查看")
     stage == "WAIT_PAY" ->
       prompt("pay", "行程已结束", "请核对费用并确认模拟支付（不会真实扣款）。", "去支付")
     else -> null

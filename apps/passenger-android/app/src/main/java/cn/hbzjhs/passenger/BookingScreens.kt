@@ -4,6 +4,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -51,6 +52,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
@@ -112,9 +115,10 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
     returnShield.arm()
     editor = next
   }
-  var showOptions by rememberSaveable { mutableStateOf(false) }
+  var showRiderModal by rememberSaveable { mutableStateOf(false) }
+  var showRemarkModal by rememberSaveable { mutableStateOf(false) }
   var showReservePicker by rememberSaveable { mutableStateOf(false) }
-  PassengerModalSlot(showReservePicker)
+  PassengerModalSlot(showReservePicker || showRiderModal || showRemarkModal)
   var submitting by remember { mutableStateOf(false) }
   val riderIds = state.rows("riders").map { it.text("id") }.toSet()
   var contactId by rememberSaveable { mutableStateOf(PassengerDefaults.draftSelection("", false, PassengerDefaults.id(state, "RIDER"), riderIds)) }
@@ -543,7 +547,7 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
           )
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
-              onClick = { showOptions = true },
+              onClick = { showRiderModal = true },
               shape = RoundedCornerShape(12.dp),
               color = if (contactId.isNotBlank()) BrandSoft else Color.White,
               border = BorderStroke(1.dp, if (contactId.isNotBlank()) Teal.copy(alpha = 0.4f) else DividerTone),
@@ -565,7 +569,7 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
               }
             }
             Surface(
-              onClick = { showOptions = true },
+              onClick = { showRemarkModal = true },
               shape = RoundedCornerShape(12.dp),
               color = if (remark.isNotBlank()) BrandSoft else Color.White,
               border = BorderStroke(1.dp, if (remark.isNotBlank()) Teal.copy(alpha = 0.4f) else DividerTone),
@@ -612,78 +616,69 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
           Spacer(Modifier.height(4.dp))
         }
   }
-  if (showOptions) PassengerFullPage(
-    "行程设置与代叫",
-    { showOptions = false },
-    bottom = { ActionButton("完成") { showOptions = false } },
-  ) {
-            val passengerTail = state.optJSONObject("passenger")?.text("mobile")?.takeLast(4).orEmpty()
-            val contacts = state.rows("riders")
-            TripOptionSection(Icons.Default.Person, "谁来乘车", "为家人朋友叫车时选择乘车人，司机将联系乘车人") {
-              FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                RiderChoice("本人 · 尾号 $passengerTail", contactId.isBlank()) { contactId = "" }
-                contacts.forEach { c ->
-                  val default = if (PassengerDefaults.id(state, "RIDER") == c.text("id")) " · 默认" else ""
-                  RiderChoice("${c.text("name")} · ${c.text("mobile").takeLast(4)}$default", contactId == c.text("id")) { contactId = c.text("id") }
-                }
-              }
-              if (contacts.isEmpty()) Note("还没有乘车人，可在“我的 → 乘车人”中添加后为他人叫车。")
-            }
-            if (kind == "RESERVED")
-              TripOptionSection(Icons.Default.DateRange, "预约时间", "15 分钟后至未来 30 天 · 设备当地时间") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                  Text(date.replace('T', ' '), color = Ink, fontWeight = FontWeight.Bold, fontSize = TypeScale.Title, modifier = Modifier.weight(1f))
-                  PassengerTextButton(onClick = {
-                    val current =
-                      runCatching { LocalDateTime.parse(date) }
-                        .getOrDefault(LocalDateTime.now().plusHours(1))
-                    DatePickerDialog(
-                        context,
-                        { _, y, m, d ->
-                          TimePickerDialog(
-                              context,
-                              { _, h, min -> date = LocalDateTime.of(y, m + 1, d, h, min).toString() },
-                              current.hour,
-                              current.minute,
-                              true,
-                            )
-                            .show()
-                        },
-                        current.year,
-                        current.monthValue - 1,
-                        current.dayOfMonth,
-                      )
-                      .show()
-                  }) { Text("修改时间") }
-                }
-              }
-            TripOptionSection(Icons.Default.Edit, "给司机捎句话", null) {
-              Field(remark, { remark = it.take(500) }, "例如：在东门等、带了大件行李（可选）", lines = 2)
-            }
-            TripOptionSection(Icons.Default.Star, "更多方式", null) {
-              MenuRow("线下议价", Icons.Default.Share, "与现场司机配对，核对报价") { showOptions = false; onNegotiation() }
-              state
-                .rows("orders")
-                .firstOrNull { it.text("stage") in listOf("DONE", "CANCELLED") }
-                ?.let { recent ->
-                  HorizontalDivider(color = DividerTone, thickness = 0.8.dp)
-                  MenuRow("再走一次：${recent.text("origin")} → ${recent.text("destination")}", Icons.Default.Refresh, "填入上次路线") {
-                    originTouched = true
-                    origin = recent.text("origin")
-                    destination = recent.text("destination")
-                    oLat = recent.coordText("originLat")
-                    oLng = recent.coordText("originLng")
-                    dLat = recent.coordText("destinationLat")
-                    dLng = recent.coordText("destinationLng")
-                    oMetadata = recent.optJSONObject("originCoordinateMetadata")?.toString().orEmpty()
-                    dMetadata = recent.optJSONObject("destinationCoordinateMetadata")?.toString().orEmpty()
-                    showOptions = false
-                  }
-                }
-            }
+  if (showRiderModal) {
+    val passengerTail = state.optJSONObject("passenger")?.text("mobile")?.takeLast(4).orEmpty()
+    val contacts = state.rows("riders")
+    PassengerModal(
+      title = "选择乘车人",
+      onDismiss = { showRiderModal = false },
+      confirmLabel = "完成",
+      dismissLabel = "取消",
+      onConfirm = { showRiderModal = false },
+    ) {
+      Note("为本人叫车，或选择常用乘车人代叫；司机核验上车时将使用所选手机号尾号。")
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        RiderChoice("本人 · 尾号 $passengerTail", contactId.isBlank()) { contactId = "" }
+        contacts.forEach { c ->
+          val defaultTag = if (PassengerDefaults.id(state, "RIDER") == c.text("id")) " · 默认" else ""
+          RiderChoice("${c.text("name")} · ${c.text("mobile").takeLast(4)}$defaultTag", contactId == c.text("id")) {
+            contactId = c.text("id")
+          }
+        }
+      }
+      if (contacts.isEmpty()) {
+        Note("还没有其他乘车人，可在“我的 → 乘车人”中添加后为家人朋友叫车。")
+      } else if (contactId.isNotBlank()) {
+        Note("已选择代叫乘车人，请提醒乘车人留意上车尾号核验。")
+      }
+    }
+  }
+  if (showRemarkModal) {
+    val remarkTags = listOf("带大件行李", "赶火车/飞机", "请在门口稍等", "有老人/小孩", "携带宠物（已装笼）")
+    val existingParts = remark.split("，").map { it.trim() }.filter { it.isNotEmpty() }
+    PassengerModal(
+      title = "行程备注",
+      onDismiss = { showRemarkModal = false },
+      confirmLabel = "保存备注",
+      dismissLabel = "取消",
+      extraLabel = if (remark.isNotBlank()) "清空" else null,
+      onExtra = { remark = "" },
+      onConfirm = { showRemarkModal = false },
+    ) {
+      Note("告诉司机您的乘车习惯或特殊需求（选填）")
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        remarkTags.forEach { tag ->
+          val selected = tag in existingParts
+          PassengerChoiceChip(
+            label = tag,
+            selected = selected,
+            onClick = {
+              val parts = remark.split("，").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+              if (selected) parts.remove(tag) else parts.add(tag)
+              remark = parts.joinToString("，").take(500)
+            },
+          )
+        }
+      }
+      Field(remark, { remark = it.take(500) }, "例如：在东门等、带了大件行李（可选）", lines = 3)
+      Note("已输入 ${remark.length}/500 字")
+    }
   }
   if (showReservePicker) {
     val current = runCatching { LocalDateTime.parse(date) }.getOrDefault(LocalDateTime.now().plusHours(1))
@@ -928,32 +923,38 @@ private fun KindSegments(kinds: List<Pair<String, String>>, selected: String, on
       .fillMaxWidth()
       .height(IntrinsicSize.Min)
       .clip(RoundedCornerShape(12.dp))
-      .background(SurfaceMuted)
-      .padding(3.dp),
-    horizontalArrangement = Arrangement.spacedBy(3.dp),
+      .background(Color(0xFFE2E8F0))
+      .border(1.dp, Color(0xFFD5DEE8), RoundedCornerShape(12.dp))
+      .padding(4.dp),
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     kinds.forEach { (mode, label) ->
       val on = mode == selected
-      Box(
-        Modifier
+      Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = if (on) Color.White else Color.Transparent,
+        shadowElevation = if (on) 2.dp else 0.dp,
+        border = if (on) BorderStroke(1.2.dp, Teal.copy(alpha = 0.45f)) else null,
+        modifier = Modifier
           .weight(1f)
           .fillMaxHeight()
-          .heightIn(min = 40.dp)
-          .clip(RoundedCornerShape(10.dp))
-          .background(if (on) Color.White else Color.Transparent)
-          .then(if (on) Modifier.border(BorderStroke(1.dp, Line), RoundedCornerShape(10.dp)) else Modifier)
-          .selectable(selected = on, role = Role.Tab, onClick = { onSelect(mode) })
-          .padding(horizontal = 4.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+          .heightIn(min = 42.dp)
+          .clip(RoundedCornerShape(9.dp))
+          .selectable(selected = on, role = Role.Tab, onClick = { onSelect(mode) }),
       ) {
-        Text(
-          label,
-          fontSize = 14.sp,
-          lineHeight = 18.sp,
-          textAlign = TextAlign.Center,
-          fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-          color = if (on) BrandStrong else Muted,
-        )
+        Box(
+          Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 8.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            label,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
+            textAlign = TextAlign.Center,
+            fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (on) BrandStrong else Ink.copy(alpha = 0.80f),
+          )
+        }
       }
     }
   }
@@ -1058,33 +1059,6 @@ private fun StopLine(kind: RoutePinKind, label: String, value: String) {
   }
 }
 
-/** One titled section on the trip options page: flat, hairline edge, monochrome icon. */
-@Composable
-private fun TripOptionSection(
-  icon: androidx.compose.ui.graphics.vector.ImageVector,
-  title: String,
-  subtitle: String?,
-  content: @Composable ColumnScope.() -> Unit,
-) {
-  Surface(
-    color = Color.White,
-    shape = RoundedCornerShape(12.dp),
-    border = BorderStroke(1.dp, DividerTone),
-    modifier = Modifier.fillMaxWidth(),
-  ) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(icon, contentDescription = null, tint = IconTone, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f)) {
-          Text(title, fontSize = TypeScale.Title, fontWeight = FontWeight.Bold, color = Ink)
-          subtitle?.let { Note(it) }
-        }
-      }
-      content()
-    }
-  }
-}
-
 @Composable
 private fun RiderChoice(label: String, selected: Boolean, onClick: () -> Unit) {
   PassengerChoiceChip(label = label, selected = selected, onClick = onClick)
@@ -1098,18 +1072,8 @@ private val ExperiencePlaces = listOf(
 )
 
 /**
- * Full-screen place picker with a pinned query and a separate map view.
- * [initial]/[initialLat]/[initialLng] (the current point, if any) only position the map
- * and are never prefilled or resubmitted.
- *
- * One tap chooses: a search result, a common or history place with a usable point, or a map point whose
- * reverse lookup has just succeeded is handed to [save] at once (at most once per opening). That tap
- * only chooses an address; callers keep their own save, price or payment confirmations. A place whose
- * point is missing or broken is never used or guessed: it is searched by name with a visible notice.
- * Back or 返回 leaves the caller unchanged.
- *
- * [history] uses the server schema {address, latitude, longitude, coordinateMetadata}. [onAddStop] adds a
- * "途经点" action beside the query; [routeStops] shows the caller's route in the map view.
+ * Full-screen place picker sharing the same interactive draggable map + sheet pattern as the Home screen.
+ * Drag the sheet up to expand the search/place list over the map, or drag it down to reveal and pick on the map.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1126,345 +1090,402 @@ fun AddressDialog(
   autoFocusSearch: Boolean = false,
   onAddStop: (() -> Unit)? = null,
   routeStops: (@Composable ColumnScope.() -> Unit)? = null,
-  // The caller's return shield, shared across its place pages. While it is armed (a page just opened
-  // or a child page just returned here), choosing a place, map pick, "+ 途经点" do nothing; typing,
-  // back and moving the map stay usable. Checked before anything is committed or started.
   shield: ReturnTapShield? = null,
   save: (String, String, String, JSONObject?) -> Unit,
 ) {
+  PassengerModalSlot()
   val context = LocalContext.current
   fun interactionAllowed(): Boolean = shield?.allows() ?: true
   val scope = rememberCoroutineScope()
   val amapKey by AmapRuntime.key.collectAsState()
   val pageScroll = rememberScrollState()
   var searchCity by remember(city) { mutableStateOf(city) }
-  // What the passenger types; it starts empty every time the picker opens.
   var query by remember { mutableStateOf("") }
   var error by remember { mutableStateOf("") }
-  // Neutral guidance next to the query, e.g. why a history place is being searched by name.
   var hint by remember { mutableStateOf("") }
   var searching by remember { mutableStateOf(false) }
-  // A map point is being turned into an address.
   var locating by remember { mutableStateOf(false) }
-  // True from a keystroke until its search finishes or is cancelled (covers the 400ms wait).
   var pending by remember { mutableStateOf(false) }
   var searchJob by remember { mutableStateOf<Job?>(null) }
   var results by remember { mutableStateOf<List<SearchedAddress>>(emptyList()) }
-  // Only text the passenger typed is searched; picking a result never re-triggers a search.
   var typedQuery by remember { mutableStateOf("") }
-  // Bumped by the small retry action so the same text can be searched again after a failure or cancel.
   var retryTick by remember { mutableStateOf(0) }
-  // Bumped to bring the query and its notices back into view (they sit above the place lists).
   var revealQuery by remember { mutableStateOf(0) }
-  var showMap by rememberSaveable { mutableStateOf(!autoFocusSearch) }
-  // One hand-over per opening. Its gate is shared by text search, map lookup and every pick, so only
-  // the newest request may write and nothing can write after a place was handed over.
   val session = remember { PlacePickSession() }
   val gate = session.gate
-  LaunchedEffect(query, showMap, revealQuery) { pageScroll.scrollTo(0) }
-  fun cancelSearch() { gate.invalidate(); searchJob?.cancel(); searchJob=null; searching=false; locating=false; pending=false; results=emptyList() }
+  val panelState = rememberSaveable("address-panel:$title", saver = MapPanelState.PanelSaver) {
+    MapPanelState(MapPanelValue.Half)
+  }
+  val focusManager = LocalFocusManager.current
+  val keyboard = LocalSoftwareKeyboardController.current
+  val queryFocus = remember { FocusRequester() }
+
+  LaunchedEffect(query, revealQuery) { pageScroll.scrollTo(0) }
+  LaunchedEffect(panelState.value) {
+    if (panelState.value == MapPanelValue.Collapsed) {
+      focusManager.clearFocus()
+      keyboard?.hide()
+    }
+  }
+
+  fun cancelSearch() {
+    gate.invalidate()
+    searchJob?.cancel()
+    searchJob = null
+    searching = false
+    locating = false
+    pending = false
+    results = emptyList()
+  }
+
   val closeEditor = { cancelSearch(); close() }
+
   fun deliver(place: PickedPlace?): Boolean {
     if (place == null) return false
-    searching=false; locating=false; pending=false; error=""; hint=""
+    searching = false
+    locating = false
+    pending = false
+    error = ""
+    hint = ""
     save(place.name, place.latitude.toString(), place.longitude.toString(), place.metadata)
     return true
   }
-  // Any new query text (including empty, one character or a name-only place) retires older requests.
+
   fun searchFor(text: String) {
-    showMap = false
-    cancelSearch(); query=text.take(200); typedQuery=query.trim(); pending=typedQuery.length >= 2; error=""; hint=""
+    cancelSearch()
+    query = text.take(200)
+    typedQuery = query.trim()
+    pending = typedQuery.length >= 2
+    error = ""
+    hint = ""
+    if (typedQuery.length >= 2 && panelState.value == MapPanelValue.Collapsed) {
+      panelState.animateTo(MapPanelValue.Half)
+    }
   }
+
   fun pickRow(row: PlaceRow) {
-    // Shield first: a refused tap consumes nothing, so the next deliberate tap still works.
     if (session.committed || !interactionAllowed()) return
     when (val resolution = row.resolution) {
       is PlaceResolution.Ready -> {
         val place = session.commit(resolution) ?: return
-        cancelSearch(); deliver(place)
+        cancelSearch()
+        deliver(place)
       }
       is PlaceResolution.SearchByName -> {
-        // Only the name is reused, as a search; an unknown point is never filled as 0 or NaN.
-        // The tick restarts the search even when the same name is tapped again.
-        searchFor(resolution.name); retryTick++
+        searchFor(resolution.name)
+        retryTick++
         hint = "“${resolution.name}”${resolution.reason}，不能直接使用。已按名称搜索，请在下方结果中选择，或在地图上点选。"
         revealQuery++
+        if (panelState.value == MapPanelValue.Collapsed) panelState.animateTo(MapPanelValue.Half)
       }
-      is PlaceResolution.Unusable -> { error = resolution.reason; revealQuery++ }
+      is PlaceResolution.Unusable -> {
+        error = resolution.reason
+        revealQuery++
+      }
     }
   }
+
   fun pickResult(result: SearchedAddress) {
     if (session.committed || !interactionAllowed()) return
     val place = session.commit(PlaceSelection.resolve(result.name, result.latitude, result.longitude, result.metadata))
-    if (place == null) { error = "该结果缺少有效坐标，请选择其他结果或在地图上点选"; return }
-    cancelSearch(); deliver(place)
-  }
-  val rows = PlaceSelection.pickerRows(favorites.filter { it.text("address").isNotBlank() }, history, ExperiencePlaces)
-  var mapFullscreen by rememberSaveable { mutableStateOf(false) }
-  var showCityDialog by remember { mutableStateOf(false) }
-  val focusManager = LocalFocusManager.current
-  val keyboard = LocalSoftwareKeyboardController.current
-  val queryFocus = remember { FocusRequester() }
-  LaunchedEffect(autoFocusSearch) {
-    if (autoFocusSearch && !showMap) {
-      withFrameNanos { }
-      queryFocus.requestFocus()
-      keyboard?.show()
+    if (place == null) {
+      error = "该结果缺少有效坐标，请选择其他结果或在地图上点选"
+      return
     }
+    cancelSearch()
+    deliver(place)
   }
-  // Full-screen picker: title back and system back both call close() without touching the draft.
-  PassengerFullPage(
-    title,
-    closeEditor,
-    scrollState = pageScroll,
-    headerTrailing = {
-      PassengerTextButton(onClick = {
-        if (showMap) {
-          showMap = false
-          queryFocus.requestFocus()
-          keyboard?.show()
-        } else {
-          focusManager.clearFocus()
-          keyboard?.hide()
-          showMap = true
-        }
-      }) { Text(if (showMap) "搜索" else if (amapKey.isBlank()) "地图" else "地图选点") }
-      if (amapKey.isNotBlank()) {
-        Row(
-          Modifier
-            .padding(end = 10.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(SurfaceMuted)
-            .clickable(role = Role.Button, onClickLabel = "切换搜索城市") { showCityDialog = true }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          Icon(Icons.Default.LocationOn, contentDescription = null, tint = Muted, modifier = Modifier.size(14.dp))
-          Text(searchCity.ifBlank { "全部城市" }, color = Muted, fontSize = TypeScale.Caption, maxLines = 1)
-        }
-      }
-    },
-    pinnedContent = {
-      Surface(color = Color.White) {
-        Row(
-          Modifier.fillMaxWidth().padding(horizontal = Gap.L, vertical = 6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          OutlinedTextField(
-            value = query,
-            onValueChange = { if (it != query) searchFor(it) },
-            label = { Text(queryLabel) },
-            modifier = Modifier.weight(1f).focusRequester(queryFocus).onFocusChanged {
-              if (it.isFocused) showMap = false
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            textStyle = TextStyle(fontSize = TypeScale.Body),
-            colors = OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = Teal,
-              unfocusedBorderColor = ControlOutline,
-              focusedLabelColor = BrandStrong,
-            ),
-            trailingIcon = if (query.isNotEmpty()) ({
-              IconButton(onClick = { searchFor(""); queryFocus.requestFocus(); keyboard?.show() }) {
-                Icon(Icons.Default.Close, contentDescription = "清空搜索")
+
+  val rows = PlaceSelection.pickerRows(favorites.filter { it.text("address").isNotBlank() }, history, ExperiencePlaces)
+  var showCityDialog by remember { mutableStateOf(false) }
+
+  fun finite(value: String) = value.toDoubleOrNull()?.takeIf { it.isFinite() }
+  val shownPoint = finite(initialLat)?.let { a -> finite(initialLng)?.let { b -> AmapPlacePoint(a, b, initial.ifBlank { "当前地点" }) } }
+
+  LaunchedEffect(typedQuery, searchCity, retryTick) {
+    val text = typedQuery
+    if (text.length < 2 || query.trim() != text || session.committed) return@LaunchedEffect
+    val cityArg = searchCity
+    PassengerAddressLookup.debounced(
+      gate,
+      stillWanted = { query.trim() == text && typedQuery == text && !session.committed },
+      wait = { delay(PassengerAddressLookup.DEBOUNCE_MS) },
+      begin = { searchJob?.cancel(); searchJob = null; error = ""; results = emptyList(); searching = true },
+      fetch = { searchSystemAddresses(context, text, cityArg) },
+      publish = { found ->
+        results = found
+        if (found.isEmpty()) error = "未找到地址，请补充城市和详细名称，或在地图上点选。"
+      },
+      fail = { e -> error = e.message ?: "地址搜索暂不可用，请重试或在地图选点。" },
+      end = { searching = false; pending = false },
+    )
+  }
+
+  Dialog(
+    onDismissRequest = closeEditor,
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Surface(
+      modifier = Modifier
+        .fillMaxSize()
+        .windowInsetsPadding(WindowInsets.safeDrawing)
+        .imePadding(),
+      color = Paper,
+    ) {
+      Column(Modifier.fillMaxSize()) {
+        Surface(color = Color.White) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(min = 54.dp)
+              .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Row(
+              Modifier
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = closeEditor)
+                .padding(horizontal = 12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
+              Text(text = "返回", color = Ink, fontSize = TypeScale.Body, modifier = Modifier.padding(start = 4.dp))
+            }
+            Text(
+              text = title,
+              fontSize = TypeScale.Page,
+              fontWeight = FontWeight.Bold,
+              lineHeight = 26.sp,
+              color = Ink,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp),
+            )
+            if (amapKey.isNotBlank()) {
+              Row(
+                Modifier
+                  .padding(end = 10.dp)
+                  .clip(RoundedCornerShape(10.dp))
+                  .background(SurfaceMuted)
+                  .border(1.dp, Line, RoundedCornerShape(10.dp))
+                  .clickable(role = Role.Button, onClickLabel = "切换搜索城市") { showCityDialog = true }
+                  .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(Icons.Default.LocationOn, contentDescription = null, tint = BrandStrong, modifier = Modifier.size(14.dp))
+                Text(searchCity.ifBlank { "全部城市" }, color = Ink, fontSize = TypeScale.Caption, fontWeight = FontWeight.Medium, maxLines = 1)
               }
-            }) else null,
-          )
-          if (onAddStop != null) {
-            PassengerTextButton(
-              onClick = {
-                if (!session.committed && interactionAllowed()) {
-                  cancelSearch()
-                  onAddStop()
-                }
-              },
-              enabled = shield?.active != true,
-            ) { Text("+ 途经点") }
+            }
           }
         }
-      }
-      HorizontalDivider(color = DividerTone)
-    },
-  ) {
-    if (showMap) {
-      fun finite(value: String) = value.toDoubleOrNull()?.takeIf { it.isFinite() }
-      // The current point only positions the view; it is never resubmitted.
-      val shownPoint = finite(initialLat)?.let { a -> finite(initialLng)?.let { b -> AmapPlacePoint(a, b, initial.ifBlank { "当前地点" }) } }
-      val mapHeight = if (mapFullscreen) 560.dp else 310.dp
-      Surface(
-        color = Color.White,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, DividerTone),
-        shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Box(Modifier.fillMaxWidth().height(mapHeight)) {
-          val mapModifier = Modifier.fillMaxSize()
-          if (amapKey.isNotBlank()) {
-            AmapCanvas(listOfNotNull(shownPoint), mapModifier, onPick = { a, b ->
-              // A refused tap starts no lookup and cancels nothing; panning and zooming are not clicks.
-              if (!session.committed && interactionAllowed()) {
-                cancelSearch(); error=""; hint=""
-                val token = session.beginLookup()
-                if (token != null) {
-                  locating = true
-                  searchJob = scope.launch {
-                    try {
-                      val found = reverseAmapAddress(context, a, b)
-                      // Handed over only if this is still the newest request and its point is usable.
-                      if (session.isCurrent(token)) {
-                        val place = session.commitLookup(token, PlaceSelection.resolve(found.name, found.latitude, found.longitude, found.metadata))
-                        if (!deliver(place)) error = "这个位置没有可用的地址或坐标，请换个位置点选，或搜索附近地点"
+        HorizontalDivider(color = DividerTone)
+        CompositionLocalProvider(LocalMapChromeHost provides null) {
+          MapPanelLayout(
+            saveKey = "passenger-address:$title",
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            attentionKey = listOf(locating, results.size, hint, error),
+            collapsedLabel = "上滑展开地点列表",
+            halfMapFraction = 0.40f,
+            minHalfContent = 250.dp,
+            state = panelState,
+            map = { mapModifier ->
+              if (amapKey.isNotBlank()) {
+                AmapCanvas(
+                  listOfNotNull(shownPoint),
+                  mapModifier,
+                  onPick = { a, b ->
+                    if (!session.committed && interactionAllowed()) {
+                      cancelSearch()
+                      error = ""
+                      hint = ""
+                      val token = session.beginLookup()
+                      if (token != null) {
+                        locating = true
+                        searchJob = scope.launch {
+                          try {
+                            val found = reverseAmapAddress(context, a, b)
+                            if (session.isCurrent(token)) {
+                              val place = session.commitLookup(
+                                token,
+                                PlaceSelection.resolve(found.name, found.latitude, found.longitude, found.metadata),
+                              )
+                              if (!deliver(place)) error = "这个位置没有可用的地址或坐标，请换个位置点选，或搜索附近地点"
+                            }
+                          } catch (e: CancellationException) {
+                            throw e
+                          } catch (e: Exception) {
+                            if (session.isCurrent(token)) error = e.message ?: "地图地点解析失败，请重试"
+                          } finally {
+                            if (session.isCurrent(token)) locating = false
+                          }
+                        }
                       }
-                    } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { if (session.isCurrent(token)) error = e.message ?: "地图地点解析失败，请重试" }
-                    finally { if (session.isCurrent(token)) locating = false }
+                    }
+                  },
+                  notice = "点地图即选定位置 · 上下滑动面板切换列表与地图",
+                )
+              } else {
+                PassengerMap(
+                  originLat = shownPoint?.latitude?.toString().orEmpty(),
+                  originLng = shownPoint?.longitude?.toString().orEmpty(),
+                  destinationLat = "",
+                  destinationLng = "",
+                  modifier = mapModifier,
+                )
+              }
+            },
+          ) {
+            Column(Modifier.fillMaxSize()) {
+              Surface(color = Color.White) {
+                Row(
+                  Modifier.fillMaxWidth().padding(horizontal = Gap.L, vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  OutlinedTextField(
+                    value = query,
+                    onValueChange = { if (it != query) searchFor(it) },
+                    label = { Text(queryLabel) },
+                    modifier = Modifier
+                      .weight(1f)
+                      .focusRequester(queryFocus)
+                      .onFocusChanged {
+                        if (it.isFocused && panelState.value == MapPanelValue.Collapsed) {
+                          panelState.animateTo(MapPanelValue.Half)
+                        }
+                      },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    textStyle = TextStyle(fontSize = TypeScale.Body),
+                    colors = OutlinedTextFieldDefaults.colors(
+                      focusedBorderColor = Teal,
+                      unfocusedBorderColor = ControlOutline,
+                      focusedLabelColor = BrandStrong,
+                    ),
+                    trailingIcon = if (query.isNotEmpty()) ({
+                      IconButton(onClick = { searchFor(""); queryFocus.requestFocus(); keyboard?.show() }) {
+                        Icon(Icons.Default.Close, contentDescription = "清空搜索")
+                      }
+                    }) else null,
+                  )
+                  if (onAddStop != null) {
+                    PassengerTextButton(
+                      onClick = {
+                        if (!session.committed && interactionAllowed()) {
+                          cancelSearch()
+                          onAddStop()
+                        }
+                      },
+                      enabled = shield?.active != true,
+                    ) { Text("+ 途经点") }
                   }
                 }
               }
-            }, notice = "点地图即选定该位置")
-          } else {
-            PassengerMap(
-              originLat = shownPoint?.latitude?.toString().orEmpty(),
-              originLng = shownPoint?.longitude?.toString().orEmpty(),
-              destinationLat = "",
-              destinationLng = "",
-              modifier = mapModifier,
-            )
-          }
-          Surface(
-            onClick = {
-              mapFullscreen = !mapFullscreen
-              if (mapFullscreen) focusManager.clearFocus()
-            },
-            shape = RoundedCornerShape(10.dp),
-            color = Color.White.copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, Line),
-            shadowElevation = 2.dp,
-            modifier = Modifier
-              .align(Alignment.TopEnd)
-              .padding(8.dp)
-              .size(38.dp)
-              .semantics { contentDescription = if (mapFullscreen) "收起全屏地图" else "展开全屏地图" },
-          ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              FullscreenIcon(expanded = mapFullscreen, tint = BrandStrong, modifier = Modifier.size(18.dp))
-            }
-          }
-        }
-      }
-      routeStops?.invoke(this)
-    }
-    LaunchedEffect(typedQuery, searchCity, retryTick) {
-      val text=typedQuery
-      if (text.length < 2 || query.trim()!=text || session.committed) return@LaunchedEffect
-      val city=searchCity
-      // Ownership is taken before the 400ms wait: any pick, map tap, cancel or closing invalidates the
-      // gate and retires this run while it waits.
-      PassengerAddressLookup.debounced(
-        gate,
-        stillWanted = { query.trim()==text && typedQuery==text && !session.committed },
-        wait = { delay(PassengerAddressLookup.DEBOUNCE_MS) },
-        begin = { searchJob?.cancel(); searchJob=null; error=""; results=emptyList(); searching=true },
-        fetch = { searchSystemAddresses(context, text, city) },
-        publish = { found ->
-          results=found
-          if (found.isEmpty()) error="未找到地址，请补充城市和详细名称，或在地图上点选。"
-        },
-        fail = { e -> error=e.message ?: "地址搜索暂不可用，请重试或在地图选点。" },
-        end = { searching=false; pending=false },
-      )
-    }
-    if (locating || query.isNotBlank() || hint.isNotBlank() || error.isNotBlank()) {
-      Surface(
-        color = Color.White,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, DividerTone),
-        shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Column(Modifier.padding(horizontal = Gap.L, vertical = Gap.M), verticalArrangement = Arrangement.spacedBy(Gap.S)) {
-          // Progress and notices sit right under the query so they are always seen.
-          if (locating) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Teal)
-              Text("正在识别地图位置…", color = Ink, fontSize = TypeScale.Body, modifier = Modifier.weight(1f))
-              IconButton(onClick = { cancelSearch() }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Default.Close, contentDescription = "取消地图识别", tint = Muted, modifier = Modifier.size(18.dp))
-              }
-            }
-          } else if (pending || searching) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              LinearProgressIndicator(Modifier.weight(1f))
-              IconButton(onClick = { cancelSearch(); typedQuery = "" }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Default.Close, contentDescription = "取消搜索", tint = Muted, modifier = Modifier.size(18.dp))
-              }
-            }
-          } else if (query.isNotBlank() && query.trim().length < 2) {
-            Note("再输入几个字即可自动搜索")
-          } else if (!pending && results.isEmpty() && query.trim().length >= 2) {
-            // Small retry for the same text after a failure, cancel or another pick; no persistent search button.
-            if (typedQuery.isBlank() && error.isBlank()) Note("已取消搜索，可重新搜索或改用常用、地图地点")
-            PassengerTextButton(onClick={ searchFor(query); retryTick++ }) { Text("重新搜索“${query.trim().take(20)}”", fontSize = 13.sp) }
-          }
-          if (hint.isNotBlank())
-            Text(
-              hint,
-              color = Ink,
-              fontSize = 13.sp,
-              lineHeight = 18.sp,
-              modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(WarmSoft).padding(horizontal = 10.dp, vertical = 8.dp),
-            )
-          if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, lineHeight = 18.sp)
-          if (results.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth()) {
-              results.forEachIndexed { idx, result ->
-                PlaceListRow(result.title, result.detail, Icons.Default.LocationOn, query = typedQuery) { pickResult(result) }
-                if (idx < results.lastIndex) HorizontalDivider(Modifier.padding(start = 34.dp), color = DividerTone)
+              HorizontalDivider(color = DividerTone)
+              Column(
+                Modifier
+                  .weight(1f)
+                  .fillMaxWidth()
+                  .verticalScroll(pageScroll)
+                  .padding(horizontal = Gap.L, vertical = Gap.M),
+                verticalArrangement = Arrangement.spacedBy(Gap.M),
+              ) {
+                routeStops?.invoke(this)
+                if (locating || query.isNotBlank() || hint.isNotBlank() || error.isNotBlank()) {
+                  Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, DividerTone),
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                  ) {
+                    Column(Modifier.padding(horizontal = Gap.L, vertical = Gap.M), verticalArrangement = Arrangement.spacedBy(Gap.S)) {
+                      if (locating) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                          CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Teal)
+                          Text("正在识别地图位置…", color = Ink, fontSize = TypeScale.Body, modifier = Modifier.weight(1f))
+                          IconButton(onClick = { cancelSearch() }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "取消地图识别", tint = Muted, modifier = Modifier.size(18.dp))
+                          }
+                        }
+                      } else if (pending || searching) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                          LinearProgressIndicator(Modifier.weight(1f))
+                          IconButton(onClick = { cancelSearch(); typedQuery = "" }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "取消搜索", tint = Muted, modifier = Modifier.size(18.dp))
+                          }
+                        }
+                      } else if (query.isNotBlank() && query.trim().length < 2) {
+                        Note("再输入几个字即可自动搜索")
+                      } else if (!pending && results.isEmpty() && query.trim().length >= 2) {
+                        if (typedQuery.isBlank() && error.isBlank()) Note("已取消搜索，可重新搜索或改用常用、地图地点")
+                        PassengerTextButton(onClick = { searchFor(query); retryTick++ }) { Text("重新搜索“${query.trim().take(20)}”", fontSize = 13.sp) }
+                      }
+                      if (hint.isNotBlank())
+                        Text(
+                          hint,
+                          color = Ink,
+                          fontSize = 13.sp,
+                          lineHeight = 18.sp,
+                          modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(WarmSoft).padding(horizontal = 10.dp, vertical = 8.dp),
+                        )
+                      if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, lineHeight = 18.sp)
+                      if (results.isNotEmpty()) {
+                        Column(Modifier.fillMaxWidth()) {
+                          results.forEachIndexed { idx, result ->
+                            PlaceListRow(result.title, result.detail, Icons.Default.LocationOn, query = typedQuery) { pickResult(result) }
+                            if (idx < results.lastIndex) HorizontalDivider(Modifier.padding(start = 34.dp), color = DividerTone)
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                if (query.isBlank()) {
+                  listOf(PlaceGroup.COMMON to "收藏与常用地点", PlaceGroup.HISTORY to "历史地点").forEach { (group, section) ->
+                    val shown = rows.filter { it.group == group }
+                    if (shown.isNotEmpty()) {
+                      Surface(
+                        color = Color.White,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, DividerTone),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                      ) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+                            Box(Modifier.size(width = 4.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(if (group == PlaceGroup.COMMON) Sky else Indigo))
+                            Text(section, fontWeight = FontWeight.Bold, fontSize = TypeScale.Title, color = Ink)
+                          }
+                          shown.forEachIndexed { idx, row ->
+                            val subtitle = when (val resolution = row.resolution) {
+                              is PlaceResolution.Ready -> if (row.isDefault) "默认常用地址 · 点击即选定" else "点击即选定"
+                              is PlaceResolution.SearchByName -> "${resolution.reason} · 点击按名称搜索"
+                              is PlaceResolution.Unusable -> resolution.reason
+                            }
+                            PlaceListRow(
+                              row.name,
+                              subtitle,
+                              if (group == PlaceGroup.HISTORY) Icons.Default.Refresh else if (row.isDefault) Icons.Default.Star else Icons.Default.LocationOn,
+                              warn = row.resolution !is PlaceResolution.Ready,
+                            ) { pickRow(row) }
+                            if (idx < shown.lastIndex) HorizontalDivider(Modifier.padding(start = 34.dp), color = DividerTone)
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                if (amapKey.isBlank()) Note("地图仅供预览，请搜索具体地点后选择。")
               }
             }
           }
         }
       }
     }
-    if (query.isBlank() || showMap) listOf(PlaceGroup.COMMON to "收藏与常用地点", PlaceGroup.HISTORY to "历史地点").forEach { (group, section) ->
-      val shown = rows.filter { it.group == group }
-      if (shown.isNotEmpty()) {
-        Surface(
-          color = Color.White,
-          shape = RoundedCornerShape(14.dp),
-          border = BorderStroke(1.dp, DividerTone),
-          shadowElevation = 1.dp,
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) {
-              Box(Modifier.size(width = 4.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(if (group == PlaceGroup.COMMON) Sky else Indigo))
-              Text(section, fontWeight = FontWeight.Bold, fontSize = TypeScale.Title, color = Ink)
-            }
-            shown.forEachIndexed { idx, row ->
-              val subtitle = when (val resolution = row.resolution) {
-                is PlaceResolution.Ready -> if (row.isDefault) "默认常用地址 · 点击即选定" else "点击即选定"
-                is PlaceResolution.SearchByName -> "${resolution.reason} · 点击按名称搜索"
-                is PlaceResolution.Unusable -> resolution.reason
-              }
-              PlaceListRow(
-                row.name,
-                subtitle,
-                if (group == PlaceGroup.HISTORY) Icons.Default.Refresh else if (row.isDefault) Icons.Default.Star else Icons.Default.LocationOn,
-                warn = row.resolution !is PlaceResolution.Ready,
-              ) { pickRow(row) }
-              if (idx < shown.lastIndex) HorizontalDivider(Modifier.padding(start = 34.dp), color = DividerTone)
-            }
-          }
-        }
-      }
-    }
-    if (showMap && amapKey.isBlank()) Note("地图仅供预览，请搜索具体地点后选择。")
   }
+
   if (showCityDialog) {
     var draftCity by remember(searchCity) { mutableStateOf(searchCity) }
     PassengerModal(
@@ -1545,35 +1566,37 @@ fun OrdersScreen(orders: List<JSONObject>, open: (String) -> Unit) {
     Row(
       Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(10.dp))
-        .background(SurfaceMuted)
-        .padding(3.dp),
+        .clip(RoundedCornerShape(12.dp))
+        .background(Color(0xFFE2E8F0))
+        .border(1.dp, Color(0xFFD5DEE8), RoundedCornerShape(12.dp))
+        .padding(4.dp),
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       PassengerUiRules.orderFilters.forEach { f ->
         val selected = filter == f
         val count = if (f == "全部") orders.size else orders.count { PassengerUiRules.matchesOrderFilter(it.text("stage"), f) }
         val countText = PassengerUiRules.orderFilterCountText(count)
-        Box(
-          Modifier
+        Surface(
+          shape = RoundedCornerShape(9.dp),
+          color = if (selected) Color.White else Color.Transparent,
+          shadowElevation = if (selected) 2.dp else 0.dp,
+          border = if (selected) BorderStroke(1.2.dp, Teal.copy(alpha = 0.45f)) else null,
+          modifier = Modifier
             .weight(1f)
-            .heightIn(min = 38.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Color.White else Color.Transparent)
-            .then(if (selected) Modifier.border(1.dp, Teal.copy(alpha = 0.25f), RoundedCornerShape(8.dp)) else Modifier)
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(9.dp))
             .selectable(selected = selected, role = Role.Tab, onClick = { filter = f }),
-          contentAlignment = Alignment.Center,
         ) {
           Row(
-            Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
           ) {
             Text(
               f,
               fontSize = 13.sp,
-              fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-              color = if (selected) BrandStrong else Muted,
+              fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+              color = if (selected) BrandStrong else Ink.copy(alpha = 0.78f),
               maxLines = 1,
             )
             Text(
@@ -1592,37 +1615,113 @@ fun OrdersScreen(orders: List<JSONObject>, open: (String) -> Unit) {
       EmptyCard("暂无${filter}订单", "在“出行”页面呼叫用车，订单状态会在这里实时更新。")
       if (orders.isNotEmpty()) EmptyHint("切换上方分类可查看其他状态的订单。")
     }
-    // One flat card per order (no card inside a card); the whole card opens the order.
+    // Unified with Driver OrderCard: kind pill + status dot header, prominent RouteBadgeIcon route rows, footer metadata + fare.
     filtered.forEach { o ->
+      val stage = o.text("stage")
+      val kind = o.text("kind")
+      val active = stage !in listOf("DONE", "CANCELLED")
+      val statusColor = when (stage) {
+        "WAIT_PAY", "PREPAY" -> AccentOrange
+        "DONE" -> Success
+        "CANCELLED" -> Muted
+        else -> BrandStrong
+      }
+      val kindColor = when (kind) {
+        "BID" -> Warm
+        "RESERVED" -> BrandStrong
+        else -> Muted
+      }
       Surface(
         onClick = { open(o.text("id")) },
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         shadowElevation = 2.dp,
-        border = BorderStroke(0.5.dp, CardBorderSubtle),
+        border = BorderStroke(if (active) 1.dp else 0.5.dp, if (active) Teal.copy(alpha = 0.45f) else CardBorderSubtle),
         modifier = Modifier.fillMaxWidth(),
       ) {
-        Column(Modifier.padding(horizontal = Gap.L, vertical = Gap.M), verticalArrangement = Arrangement.spacedBy(Gap.S)) {
-          Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(kindName(o.text("kind")), color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(stageName(o.text("stage")), color = if (o.text("stage") == "CANCELLED") Muted else BrandStrong, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-          }
-          Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Teal))
-                Text(o.text("origin"), color = Ink, fontWeight = FontWeight.Medium, fontSize = TypeScale.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(horizontal = Gap.L, vertical = Gap.M), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Box(
+                Modifier
+                  .clip(RoundedCornerShape(6.dp))
+                  .background(SurfaceMuted)
+                  .border(1.dp, Line, RoundedCornerShape(6.dp))
+                  .padding(horizontal = 7.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(kindName(kind), color = kindColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
               }
-              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Amber))
-                Text(o.text("destination"), color = Ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              if (kind == "RESERVED" && o.text("scheduledAt").isNotBlank()) {
+                Text(
+                  "预约 ${formatTime(o.text("scheduledAt"))}",
+                  color = BrandStrong,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  maxLines = 1,
+                )
               }
-              Note(formatTime(o.text("createdAt")) + if (o.text("scheduledAt").isNotBlank()) " · 预约 ${formatTime(o.text("scheduledAt"))}" else "")
             }
-            if (o.optBoolean("destinationPending")) {
-              Text("待定", fontWeight = FontWeight.Bold, color = Muted)
-            } else {
-              FareAmountText(money(o.optLong("fare")), color = Ink, majorSizeSp = 18f)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+              Box(Modifier.size(7.dp).clip(CircleShape).background(statusColor))
+              Text(stageName(stage), color = statusColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+          }
+          Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              RouteBadgeIcon(RoutePinKind.ORIGIN)
+              Text(
+                o.text("origin"),
+                color = Ink,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+              )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              RouteBadgeIcon(RoutePinKind.DESTINATION)
+              Text(
+                o.text("destination").ifBlank { "待补充目的地" },
+                color = if (o.optBoolean("destinationPending")) Muted else Ink,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+              )
+            }
+          }
+          HorizontalDivider(color = DividerTone)
+          Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              formatTime(o.text("createdAt")),
+              color = Muted,
+              fontSize = 12.sp,
+              modifier = Modifier.weight(1f),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              if (o.optBoolean("destinationPending")) {
+                Text("费用待定", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Muted)
+              } else {
+                FareAmountText(
+                  money(o.optLong("fare")),
+                  color = if (stage == "WAIT_PAY") AccentOrange else if (stage == "CANCELLED") Muted else BrandStrong,
+                  majorSizeSp = 19f,
+                )
+              }
+              Text("查看详情 ›", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = BrandStrong)
             }
           }
         }

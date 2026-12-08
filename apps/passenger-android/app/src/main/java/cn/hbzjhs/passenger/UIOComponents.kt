@@ -192,20 +192,23 @@ fun RouteBadgeIcon(kind: RoutePinKind, index: Int? = null, modifier: Modifier = 
     RoutePinKind.WAYPOINT -> Triple(Sky, SkySoft, index?.toString() ?: "经")
     RoutePinKind.DESTINATION -> Triple(Amber, WarmSoft, "终")
   }
+  val outerSize = if (kind == RoutePinKind.WAYPOINT) 34.dp else 38.dp
+  val innerSize = if (kind == RoutePinKind.WAYPOINT) 26.dp else 30.dp
+  val fontSize = if (kind == RoutePinKind.WAYPOINT) 12.sp else 14.sp
   Box(
-    modifier.size(22.dp).clip(CircleShape).background(halo),
+    modifier.size(outerSize).clip(CircleShape).background(halo),
     contentAlignment = Alignment.Center,
   ) {
     Box(
-      Modifier.size(18.dp).clip(CircleShape).background(dot),
+      Modifier.size(innerSize).clip(CircleShape).background(dot),
       contentAlignment = Alignment.Center,
     ) {
       Text(
         text = label,
         color = Color.White,
-        fontSize = 10.sp,
-        lineHeight = 10.sp,
-        fontWeight = FontWeight.Bold,
+        fontSize = fontSize,
+        lineHeight = fontSize,
+        fontWeight = FontWeight.ExtraBold,
         textAlign = TextAlign.Center,
         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
       )

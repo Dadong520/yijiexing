@@ -49,12 +49,12 @@ fun PointsScreen(state: JSONObject, store: PassengerStore) {
           modifier = Modifier.heightIn(min = 36.dp),
         ) {
           Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, tint = BrandStrong, modifier = Modifier.size(15.dp))
-            Text("积分明细 (${entries.size})", color = BrandStrong, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("查看详情", color = BrandStrong, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = BrandStrong, modifier = Modifier.size(16.dp))
           }
         }

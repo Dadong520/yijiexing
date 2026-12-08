@@ -378,12 +378,31 @@ object GrabActions {
                 if (!owns()) return@launch
                 val postStarted = now()
                 val data = LocalApi.request("POST", "/api/action", body, credentials = credentials)
+                val postEnded = now()
                 if (!owns()) return@launch
                 // 200 only means "joined/pending"; never success. The outcome comes from state/results.
                 watch.sent(key, attempt.token, CompetitionWatch.Phase.PENDING)
                 if (!DriverUiPresence.visible) onBackgroundResult?.invoke(key, "已加入竞抢，等待派单结果")
-                if (data.has("state")) observeState(credentials, data, timing = RequestTiming(postStarted, now()))
-                else {
+                val timing = RequestTiming(postStarted, postEnded)
+                val resultNode = data.optJSONObject("result") ?: data
+                val joinedComp = parseCompetition(resultNode)
+                if (data.has("state")) {
+                    observeState(credentials, data, timing = timing)
+                } else if (joinedComp != null) {
+                    val k = anchorKey(key.orderId, joinedComp.round)
+                    known[key.orderId]?.let { prev ->
+                        known[key.orderId] = prev.copy(competition = joinedComp)
+                    }
+                    if (joinedComp.status == "OPEN") {
+                        CompetitionWindow.anchor(anchors[k], timing, joinedComp.remainingMs)?.let { anchors[k] = it }
+                    }
+                    if (joinedComp.status != "OPEN" || joinedComp.remainingMs <= 600L) {
+                        val getStarted = now()
+                        val state = LocalApi.request("GET", "/api/state", credentials = credentials)
+                        if (!owns()) return@launch
+                        observeState(credentials, state, timing = RequestTiming(getStarted, now()))
+                    }
+                } else {
                     val getStarted = now()
                     val state = LocalApi.request("GET", "/api/state", credentials = credentials)
                     if (!owns()) return@launch
@@ -473,11 +492,28 @@ object GrabActions {
         val generation = watch.generation
         pollJob = scope.launch {
             while (isActive) {
-                val wait = watch.nextPollDelay(now()) ?: break
+                val nowMs = now()
+                val baseWait = watch.nextPollDelay(nowMs) ?: break
+                val nextDeadline = watch.awaiting().mapNotNull { a ->
+                    val r = a.key.round.toIntOrNull() ?: return@mapNotNull null
+                    anchors[anchorKey(a.key.orderId, r)]
+                }.minOrNull()
+                val wait = when {
+                    nextDeadline == null -> baseWait
+                    nextDeadline >= nowMs -> minOf(baseWait, (nextDeadline - nowMs + 150L).coerceAtLeast(200L))
+                    nowMs - nextDeadline <= 6_000L -> minOf(baseWait, 600L)
+                    else -> baseWait
+                }
                 delay(wait)
                 if (generation != watch.generation || !LocalApi.isCurrent(credentials)) break
-                // Shares the wire with base polls: skip while another read is out or one just landed.
-                if (inFlight == 0 && now() - lastStateAt >= wait / 2) {
+                var spins = 0
+                while (inFlight > 0 && spins < 20 && isActive) {
+                    delay(75L)
+                    spins++
+                }
+                if (generation != watch.generation || !LocalApi.isCurrent(credentials)) break
+                val deadlineAlreadyChecked = nextDeadline != null && now() >= nextDeadline && lastStateAt > nextDeadline + 80L
+                if (inFlight == 0 && watch.awaiting().isNotEmpty() && !deadlineAlreadyChecked && now() - lastStateAt >= 300L) {
                     inFlight++
                     try {
                         val started = now()
@@ -809,8 +845,8 @@ fun CompetitionCard(order: DriverOrder, store: ConnectedStore, onGrab: (DriverOr
             when (availability) {
                 GrabAvailability.CAN_GRAB ->
                     if (order.competition?.status == "OPEN") "本轮竞抢已开启，截止前仍可抢单。" else "首位司机抢单后开启5秒竞抢。"
-                GrabAvailability.COMPETING -> "你已加入本轮竞抢，等待服务端派单结果；未获派前不会导航或显示乘客联系方式。"
-                GrabAvailability.CLOSED_WAITING -> "本轮已截止，等待服务端派单结果。"
+                GrabAvailability.COMPETING -> "你已加入本轮竞抢，正在同步派单结果；未获派前不会导航或显示乘客联系方式。"
+                GrabAvailability.CLOSED_WAITING -> "5 秒竞抢已截止 · 正在同步派单结果…"
                 else -> "本轮你已不可参与，订单状态以服务端为准。"
             } + "\n" + COMPETITION_NOTE,
             fontSize = 14.sp,
