@@ -604,11 +604,12 @@ class ConnectedStore(app: Application) : AndroidViewModel(app) {
             if (LocalApi.token.isNotBlank()) {
                 val s = data.optJSONObject("state")
                 if (s != null) {
-                    mutableState.value = parseDriverState(s)
-                    mutablePayload.value = JSONObject(data.toString())
-                    AmapRuntime.configure(data.optJSONObject("mapConfig"))
-                    // Window anchors and candidate verdicts read every authoritative state once.
-                    GrabActions.observeState(LocalApi.credentials(), data, from = externalState, timing = timing)
+                    val accepted = GrabActions.observeState(LocalApi.credentials(), data, from = externalState, timing = timing)
+                    if (accepted) {
+                        mutableState.value = parseDriverState(s)
+                        mutablePayload.value = JSONObject(data.toString())
+                        AmapRuntime.configure(data.optJSONObject("mapConfig"))
+                    }
                 }
             }
         }

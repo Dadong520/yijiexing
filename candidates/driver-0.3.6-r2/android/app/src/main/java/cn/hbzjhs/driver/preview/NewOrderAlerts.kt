@@ -397,7 +397,9 @@ object GrabActions {
                 val timing = RequestTiming(postStarted, postEnded)
                 val resultNode = data.optJSONObject("result") ?: data
                 val joinedComp = parseCompetition(resultNode)
-                if (joinedComp?.status == "OPEN" && joinedComp.round == round) {
+                if (joinedComp?.status == "OPEN" && joinedComp.round == round &&
+                    postStarted >= lastCompetitionStateStartedAt
+                ) {
                     val k = anchorKey(key.orderId, joinedComp.round)
                     known[key.orderId]?.let { prev ->
                         known[key.orderId] = prev.copy(competition = joinedComp)
@@ -454,13 +456,13 @@ object GrabActions {
         }
     }
 
-    fun observeState(credentials: LocalApi.Credentials, data: JSONObject, from: Any? = null, timing: RequestTiming? = null) {
-        if (!LocalApi.isCurrent(credentials)) return
+    fun observeState(credentials: LocalApi.Credentials, data: JSONObject, from: Any? = null, timing: RequestTiming? = null): Boolean {
+        if (!LocalApi.isCurrent(credentials)) return false
         val account = driverAccount(data)
-        val rows = data.optJSONObject("state")?.optJSONArray("orders") ?: return
-        if (account.isBlank()) return
+        val rows = data.optJSONObject("state")?.optJSONArray("orders") ?: return false
+        if (account.isBlank()) return false
         bindAccount(account)
-        if (timing != null && timing.startedAt < lastCompetitionStateStartedAt) return
+        if (timing != null && timing.startedAt < lastCompetitionStateStartedAt) return false
         if (timing != null) lastCompetitionStateStartedAt = timing.startedAt
         val t = now()
         lastStateAt = t
@@ -496,6 +498,7 @@ object GrabActions {
         stateListeners.filter { it !== from }.toList().forEach { it(credentials, data) }
         bump()
         if (watch.nextPollDelay(t) != null) ensurePolling(credentials)
+        return true
     }
 
     private fun sweepTimeouts() {
