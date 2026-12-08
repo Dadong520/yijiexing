@@ -591,7 +591,7 @@ internal fun BusinessWithdraw(
                 onFailure = { err ->
                     validation = err
                     password = ""
-                    if (err.contains("密码") || err.contains("校验") || hasPassword) {
+                    if (hasPassword && err == "交易密码未设置或不正确") {
                         passwordFailCount += 1
                         if (passwordFailCount >= 3) showForgotPrompt = true
                     }

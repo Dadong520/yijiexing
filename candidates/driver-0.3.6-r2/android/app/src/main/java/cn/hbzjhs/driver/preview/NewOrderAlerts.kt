@@ -273,8 +273,15 @@ object GrabActions {
         bump()
     }
 
+    private fun effectiveCompetition(account: String, order: DriverOrder): OrderCompetition? {
+        val current = order.competition ?: return null
+        if (account.isBlank() || account != watch.account || current.status != "READY") return current
+        val cached = known[order.id]?.competition ?: return current
+        return if (cached.round == current.round && cached.status != "READY") cached else current
+    }
+
     fun availability(account: String, order: DriverOrder): GrabAvailability {
-        val c = order.competition
+        val c = effectiveCompetition(account, order)
         return CompetitionRules.availability(
             order.kind.name, order.stage.name, c,
             c?.let { anchors[anchorKey(order.id, it.round)] }, now(),
@@ -301,7 +308,7 @@ object GrabActions {
      * one, the round isn't OPEN, or no measured anchor exists (e.g. after a reset) — never invented.
      */
     fun competitionRemainingMs(account: String, order: DriverOrder): Long? {
-        val c = order.competition ?: return null
+        val c = effectiveCompetition(account, order) ?: return null
         if (account.isBlank() || account != watch.account || c.status != "OPEN") return null
         val deadline = anchors[anchorKey(order.id, c.round)] ?: return null
         return deadline - now()
@@ -318,7 +325,7 @@ object GrabActions {
 
     /** What the 5s area of [order] shows for [account]; Hidden for BID/NEGOTIATED/no competition. */
     fun competitionCountdown(account: String, order: DriverOrder): CountdownPresentation.Competition =
-        CountdownPresentation.competition(order.kind.name, order.competition?.status, competitionRemainingMs(account, order))
+        CountdownPresentation.competition(order.kind.name, effectiveCompetition(account, order)?.status, competitionRemainingMs(account, order))
 
     fun competitionCountdown(key: GrabAlertKey): CountdownPresentation.Competition {
         val row = known[key.orderId] ?: return CountdownPresentation.Competition.Hidden
@@ -512,8 +519,7 @@ object GrabActions {
                     spins++
                 }
                 if (generation != watch.generation || !LocalApi.isCurrent(credentials)) break
-                val deadlineAlreadyChecked = nextDeadline != null && now() >= nextDeadline && lastStateAt > nextDeadline + 80L
-                if (inFlight == 0 && watch.awaiting().isNotEmpty() && !deadlineAlreadyChecked && now() - lastStateAt >= 300L) {
+                if (inFlight == 0 && watch.awaiting().isNotEmpty() && now() - lastStateAt >= 300L) {
                     inFlight++
                     try {
                         val started = now()
@@ -826,17 +832,18 @@ fun CompetitionCard(order: DriverOrder, store: ConnectedStore, onGrab: (DriverOr
     val version by GrabActions.version.collectAsState()
     val account = driverAccount(payload)
     var tick by remember(order.id) { mutableIntStateOf(0) }
-    LaunchedEffect(order.id, order.competition?.status) {
-        while (order.competition?.status == "OPEN") {
-            delay(200)
-            tick++
-        }
-    }
     val availability = GrabActions.availability(account, order)
     val label = competitionLabel(account, order, version, tick)
     val serverPending = order.competition?.myOutcome == "PENDING"
     // Server-anchored 5s window only (same deadline GrabActions enforces); never a local restart.
     val countdown = remember(order, account, version, tick) { GrabActions.competitionCountdown(account, order) }
+    val running = countdown is CountdownPresentation.Competition.Running
+    LaunchedEffect(order.id, running) {
+        while (running) {
+            delay(200)
+            tick++
+        }
+    }
     SheetCard {
         Text("5秒竞抢 · 第${order.competition?.round ?: 1}轮", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
         if (countdown != CountdownPresentation.Competition.Hidden)
