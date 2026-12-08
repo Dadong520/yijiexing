@@ -193,7 +193,7 @@
     <!-- 模拟支付确认按钮 -->
     <view wx:if="{{(order.stage==='PREPAY' || order.stage==='WAIT_PAY') && order.negotiationStatus!=='DISPUTED'}}" class="pay-action-card">
       <view class="pay-summary">待付金额：<text class="pay-sum-big">{{order.fareText}}</text></view>
-      <button class="main-pay-btn" bindtap="pay" disabled="{{busy}}">确认并模拟安全支付</button>
+      <button class="main-pay-btn" bindtap="pay" disabled="{{busy || paymentPending}}">确认并模拟安全支付</button>
       <view class="sim-pay-notice">模拟体验环境，不产生真实扣费</view>
     </view>
 

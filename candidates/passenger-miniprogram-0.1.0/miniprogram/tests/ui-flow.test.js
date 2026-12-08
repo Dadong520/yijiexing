@@ -34,3 +34,24 @@ test('invoice page follows the order flag after switching region and refuses a d
   state.operations.passengerFeatures.features.invoice=true;state.orders[0].invoiceApplicationEnabled=false;page.syncState(state);assert.equal(page.data.eligibleOrders.length,0);
   await page.apply({currentTarget:{dataset:{id:'A-DONE'}}});assert.equal(count,1);assert.match(errors[0],/此订单服务地区/);
 });
+
+test('repeated payment taps during the verification refresh submit only once', async () => {
+  let finishRefresh;
+  const refreshGate = new Promise(resolve => { finishRefresh = resolve; });
+  const frozen = { id: 'PORD1', expectedFare: 2200, fareVersion: 3 };
+  let submitted = 0;
+  const { page } = load('order-detail', { store: {
+    confirmPayment: () => frozen,
+    refresh: () => refreshGate,
+    action: async () => { submitted++; }
+  } });
+  page.data.id = frozen.id;
+  const payment = page.pay();
+  await page.pay();
+  assert.equal(page.data.paymentPending, true);
+  assert.equal(submitted, 0);
+  finishRefresh();
+  await payment;
+  assert.equal(submitted, 1);
+  assert.equal(page.data.paymentPending, false);
+});

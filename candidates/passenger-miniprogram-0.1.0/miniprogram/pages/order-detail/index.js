@@ -33,6 +33,7 @@ const page = base({
     rating: 5,
     review: '',
     complaint: '',
+    paymentPending: false,
     remark: '',
     dispute: '',
     markers: [],
@@ -240,21 +241,19 @@ const page = base({
   },
 
   async pay() {
-    let frozen;
+    if (this.data.busy || this.data.paymentPending) return;
+    this.setData({ paymentPending: true });
     try {
-      frozen = store.confirmPayment(this.data.id);
-    } catch (e) {
-      return error(e);
-    }
-    if (!await modal('确认模拟支付', '本次为模拟支付，不扣真实资金。确认金额 ¥' + present.money(frozen.expectedFare) + '。')) return;
-    try {
+      const frozen = store.confirmPayment(this.data.id);
+      if (!await modal('确认模拟支付', '本次为模拟支付，不扣真实资金。确认金额 ¥' + present.money(frozen.expectedFare) + '。')) return;
       await store.refresh();
       const now = store.confirmPayment(this.data.id);
       if (JSON.stringify(now) !== JSON.stringify(frozen)) throw new Error('金额或版本已变化，请重新确认');
       await store.action('order.pay', Object.assign({}, frozen, { outcome: 'SUCCESS' }));
-      // 遵循Codex协作与账务规则：PREPAY仅为预付，营销持久化与完单积分统一由服务端后续处理，客户端不充当账务权威
     } catch (e) {
       error(e);
+    } finally {
+      this.setData({ paymentPending: false });
     }
   },
 

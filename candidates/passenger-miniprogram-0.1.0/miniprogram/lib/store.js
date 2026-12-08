@@ -4,16 +4,48 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 function createStore(options={}) {
  const platform=options.wx || (typeof wx!=='undefined'?wx:null), api=options.api||createApi(platform),key=options.storageKey||'yijiexing.passenger.v1';
  let saved={};try{saved=platform.getStorageSync(key)||{};}catch(_){}
- let config=saved.config||{baseUrl:ORIGIN,access:''},token=saved.token||'',owner=saved.owner||'',pending=saved.pending||[],data=null,epoch=0,issued=0,applied=0,busy=0,error='';const listeners=new Set();let mutation=null;
+ let config=saved.config||{baseUrl:ORIGIN,access:''},token=saved.token||'',owner=saved.owner||'',pending=saved.pending||[],data=null,epoch=0,issued=0,applied=0,busy=0,refreshing=0,error='';const listeners=new Set();let mutation=null;
  // Both hostnames refer to the same isolated service. Preserve the account and pending request IDs.
  if(config.baseUrl===LEGACY_ORIGIN)config={baseUrl:ORIGIN,access:''};
  const persist=()=>{try{platform.setStorageSync(key,{config,token,owner,pending});}catch(_){throw new Error('本地重试记录保存失败，请先清理存储空间');}};
  const persistReset=()=>{try{persist();}catch(err){try{if(platform.removeStorageSync)platform.removeStorageSync(key);}catch(_){}throw err;}};
- const snapshot=()=>copy({config:{baseUrl:config.baseUrl,hasAccess:!!config.access},authenticated:!!token,data,busy:!!busy,error,pending:pending.filter(p=>p.owner===owner).map(({owner,...p})=>p)});
+ const snapshot=()=>copy({config:{baseUrl:config.baseUrl,hasAccess:!!config.access},authenticated:!!token,data,busy:!!busy,refreshing:!!refreshing,error,pending:pending.filter(p=>p.owner===owner).map(({owner,...p})=>p)});
  const emit=()=>listeners.forEach(fn=>fn(snapshot()));
  const credentials=()=>({baseUrl:config.baseUrl,access:config.access,token});
  function invalidate(){mutation=null;epoch++;issued=0;applied=0;data=null;error='';}
- async function request(op,body,apply=true){const e=epoch,seq=++issued,c=credentials();busy++;emit();try{const result=await api.request(op,body,c);if(e!==epoch)throw Object.assign(new Error('会话已切换，请重新操作'),{stale:true});if(apply&&seq>=applied){data=copy(result);delete data.token;applied=seq;}error='';return result;}catch(err){if(e===epoch){error=err.message;if(err.status===401&&seq===issued){token='';owner='';invalidate();persistReset();}}throw err;}finally{busy--;emit();}}
+ async function request(op, body, apply=true) {
+   const e=epoch, seq=++issued, c=credentials();
+   const readsState=op==='state';
+   if(readsState) refreshing++;
+   else busy++;
+   emit();
+   try {
+     const result=await api.request(op,body,c);
+     if(e!==epoch) throw Object.assign(new Error('会话已切换，请重新操作'),{stale:true});
+     if(apply&&seq>=applied){
+       data=copy(result);
+       delete data.token;
+       applied=seq;
+     }
+     error='';
+     return result;
+   }catch(err){
+     if(e===epoch){
+       error=err.message;
+       if(err.status===401&&seq===issued){
+         token='';
+         owner='';
+         invalidate();
+         persistReset();
+       }
+     }
+     throw err;
+   }finally{
+     if(readsState) refreshing--;
+     else busy--;
+     emit();
+   }
+ }
  const store={snapshot,subscribe(fn){listeners.add(fn);fn(snapshot());return()=>listeners.delete(fn);},
  configure(next){if(!next||typeof next.access!=='string')throw new Error('请输入体验访问码');const baseUrl=(next.baseUrl||config.baseUrl||ORIGIN).replace(/\/$/,'');if(baseUrl!==ORIGIN)throw new Error('仅允许独立体验服务域名');if(baseUrl!==config.baseUrl||next.access!==config.access){token='';owner='';invalidate();config={baseUrl,access:next.access};persist();emit();}return Promise.resolve(snapshot());},
  sendCode(mobile){return request('code',{mobile},false);},
