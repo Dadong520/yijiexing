@@ -57,6 +57,13 @@ const page = base({
       return;
     }
     const o = decorate(raw);
+    const previous = this.data.order;
+    const stageAlert = raw.stage === 'ARRIVED'
+      ? { title: '司机已到达上车点', message: '请核对司机与车牌，并向司机提供乘车手机号尾号。' }
+      : raw.stage === 'WAIT_PAY' && raw.paymentStatus !== 'SUCCESS'
+        ? { title: '已送达目的地', message: '请核对费用后完成模拟支付。' }
+        : null;
+    o.stageAlertTitle = stageAlert ? stageAlert.title : '';
     o.company=require('../../lib/operations').companyView(raw.company);
     const dc = raw.distanceConsent;
     o.distanceConsent = dc ? Object.assign({}, dc, {
@@ -96,6 +103,19 @@ const page = base({
       mapLat: markers[0] ? markers[0].latitude : 30.697,
       mapLng: markers[0] ? markers[0].longitude : 111.286
     });
+    if (o.distanceConsent?.active && o.distanceConsent.id !== this._scrolledConsent) {
+      this._scrolledConsent = o.distanceConsent.id;
+      if (typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    }
+    if (stageAlert && !o.distanceConsent?.active &&
+        (!previous || previous.id !== o.id || previous.stage !== o.stage) &&
+        this._visible && typeof wx.showModal === 'function') {
+      const key = o.id + ':' + o.stage;
+      if (this._lastStageAlert !== key) {
+        this._lastStageAlert = key;
+        wx.showModal({ title: stageAlert.title, content: stageAlert.message, showCancel: false });
+      }
+    }
   },
 
   openSafetyPanel() {
@@ -289,6 +309,11 @@ const page = base({
       rating: Number(this.data.rating),
       content: this.data.review
     });
+  },
+
+  copyReference(e) {
+    const { code } = e.currentTarget.dataset;
+    if (code) wx.setClipboardData({ data: String(code) });
   },
 
   async complain() {

@@ -8,13 +8,11 @@
 <view class="profile-container">
   <!-- 顶部个人卡片 -->
   <view class="user-card">
-    <view class="avatar-wrap">
-      <view class="avatar-circle">🚗</view>
-    </view>
+    <view class="profile-car" aria-hidden="true">🚘</view>
     <view class="user-meta">
       <view class="name-row">
         <text class="user-name">{{state.passenger.name || '宜捷行乘客'}}</text>
-        <text class="vip-badge">尊享会员</text>
+
       </view>
       <text class="user-phone">{{state.passenger.mobile || '登录后体验完整出行服务'}}</text>
     </view>
@@ -28,7 +26,7 @@
   <view class="points-stats-card">
     <view class="points-col" bindtap="onOpenPoints">
       <view class="points-num">{{pointsData.availablePoints || 0}}</view>
-      <view class="points-label">我的积分 (明细›)</view>
+      <view class="points-label">查看积分详情 ›</view>
     </view>
     <view class="points-divider"></view>
     <view class="points-col" bindtap="onOpenInvite">

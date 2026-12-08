@@ -3,20 +3,11 @@ const shared = require('../shared');
 const { base, store, coords, error } = shared;
 const picker = require('../../lib/map-picker');
 
-const PRIORITY_OPTIONS = (shared.extras && shared.extras.PRIORITY_OPTIONS) || [
-  { label: '不加价', value: 0 },
-  { label: '+2元', value: 200 },
-  { label: '+5元', value: 500 },
-  { label: '+10元', value: 1000 }
-];
-
-const findBestCoupon = (shared.coupons && typeof shared.coupons.findBestCoupon === 'function')
-  ? shared.coupons.findBestCoupon
-  : (() => null);
-
 const page = base({
   data: {
     kind: 'STANDARD',
+    editingRemark: false,
+    draftRemark: '',
     origin: null,
     destination: null,
     waypoints: [],
@@ -28,10 +19,7 @@ const page = base({
     mapLat: 30.697,
     mapLng: 111.286,
     markers: [],
-    polyline: [],
-    priorityOptions: PRIORITY_OPTIONS,
-    priorityFee: 0,
-    matchedCoupon: null
+    polyline: []
   },
 
   syncState(s) {
@@ -43,7 +31,6 @@ const page = base({
     const operations=require('../../lib/operations');
     const kinds=['STANDARD','RESERVED','BID'].filter(k=>operations.kindEnabled(s,k));
     this.setData({availableKinds:kinds,kind:kinds.includes(this.data.kind)?this.data.kind:(kinds[0]||'')});
-    this.updateMatchedCoupon();
   },
 
   chooseKind(e) {
@@ -52,30 +39,27 @@ const page = base({
     });
   },
 
-  onSelectPriority(e) {
-    const val = Number(e.currentTarget.dataset.value);
-    this.setData({ priorityFee: val });
+  choosePoint(e) {
+    this.experience(e);
   },
 
-  goCoupons() {
-    wx.navigateTo({
-      url: '/pages/coupons/index'
-    });
+  editRemark() {
+    this.setData({ editingRemark: true, draftRemark: this.data.remark });
   },
 
-  updateMatchedCoupon() {
-    // 遵循Codex审查要求：未有服务端真实账务时，不假定固定2800估价，不冒充扣减实际金额
-    this.setData({ matchedCoupon: null });
+  closeRemark() {
+    this.setData({ editingRemark: false });
   },
 
-  async choosePoint(e) {
-    this._purpose = e.currentTarget.dataset.purpose;
-    try {
-      const result = await picker.pickLocation({ purpose: this._purpose });
-      if (result && !result.pendingPlugin) this.applyPoint(this._purpose, result);
-    } catch (e) {
-      error(e);
-    }
+  saveRemark() {
+    this.setData({ remark: this.data.draftRemark.trim(), editingRemark: false });
+  },
+
+  setReservation(e) {
+    const minutes = Number(e.currentTarget.dataset.minutes);
+    if (![30, 60, 120].includes(minutes)) return;
+    const local = new Date(Date.now() + (minutes + 480) * 60000).toISOString();
+    this.setData({ scheduledDate: local.slice(0, 10), scheduledTime: local.slice(11, 16) });
   },
 
   applyPoint(purpose, location) {
@@ -88,7 +72,6 @@ const page = base({
       this.setData({ [purpose]: point });
     }
     this.drawMap();
-    this.updateMatchedCoupon();
   },
 
   drawMap() {
@@ -110,8 +93,9 @@ const page = base({
   },
 
   experience(e) {
-    this._purpose = e.currentTarget.dataset.purpose;
-    wx.navigateTo({ url: '/pages/places/index?pick=' + this._purpose });
+    const purpose = e.currentTarget.dataset.purpose;
+    if (!['origin', 'destination', 'waypoint'].includes(purpose)) return;
+    wx.navigateTo({ url: '/pages/places/index?pick=' + purpose });
   },
 
 
@@ -124,7 +108,7 @@ const page = base({
 
   chooseRider(e) {
     const rider = this.data.riderOptions[Number(e.detail.value)];
-    this.setData({ riderId: rider.id, riderLabel: rider.name });
+    if (rider) this.setData({ riderId: rider.id, riderLabel: rider.name });
   },
 
   date(e) {
@@ -202,8 +186,6 @@ page.onShow = function() {
     getApp().globalData.selectedPlace = null;
     this.applyPoint(local.purpose, local.location);
   }
-
-  this.updateMatchedCoupon();
 };
 
 Page(page);

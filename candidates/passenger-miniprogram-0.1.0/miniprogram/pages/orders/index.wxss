@@ -1,0 +1,9 @@
+.filter-tabs { display:flex;flex-wrap:wrap;gap:8rpx;padding:8rpx;margin:16rpx 0;background:#e2e9ef;border-radius:20rpx; }
+.filter { flex:1;min-width:130rpx;padding:16rpx 4rpx;text-align:center;border:2rpx solid transparent;border-radius:14rpx;color:#293e4c;font-size:24rpx; }
+.filter.selected { background:white;color:#075c52;border-color:#72bfb2;font-weight:700; }
+.filter-count { font-size:20rpx; }
+.trip-point { display:flex;align-items:center;gap:14rpx;margin:15rpx 0;font-size:28rpx;color:#172f38; }
+.trip-marker { width:42rpx;height:42rpx;line-height:42rpx;flex:none;text-align:center;color:white;border-radius:50%; }
+.trip-marker.start { background:#08766c; }
+.trip-marker.end { background:#a95311; }
+.trip-fare { font-size:32rpx;font-weight:700;color:#075c52; }

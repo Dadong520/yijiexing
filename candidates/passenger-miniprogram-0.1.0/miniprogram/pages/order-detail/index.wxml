@@ -12,11 +12,20 @@
   </view>
 
   <block wx:if="{{order}}">
-    <view class="card"><view class="subtitle">订单公司客服</view><view>{{order.company.name}}</view><view>{{order.company.supportPhone || order.company.statusText}}</view><button wx:if="{{order.company.supportPhone}}" bindtap="callOrderCompany">联系公司客服</button></view>
+    <view wx:if="{{order.distanceConsent.active}}" class="notice consent-highlight">
+      <view><text>{{order.distanceConsent.title}}</text></view>
+      <view>实测直线距离：{{order.distanceConsent.distanceText}} · 本次阈值：{{order.distanceConsent.thresholdText}}</view>
+      <view>确认有效期至 {{order.distanceConsent.expiresText}}。未同意前订单不推进，请按实际乘车情况选择。</view>
+      <button data-approve="true" bindtap="decideDistance" disabled="{{busy}}">{{order.distanceConsent.type === 'DROPOFF' ? '同意已送达' : '同意已上车'}}</button>
+      <button data-approve="false" bindtap="decideDistance" disabled="{{busy}}">拒绝本次请求</button>
+      <button size="mini" bindtap="reportCurrentPosition">更新我的实时位置</button>
+    </view>
+
+    <view wx:if="{{!order.driver}}" class="card"><view class="subtitle">订单公司客服</view><view>{{order.company.name}}</view><view>{{order.company.supportPhone || order.company.statusText}}</view><button wx:if="{{order.company.supportPhone}}" bindtap="callOrderCompany">联系公司客服</button></view>
     <!-- 顶部状态指示横幅与安全守护浮标 -->
-    <view class="status-banner">
+    <view class="status-banner {{order.stageAlertTitle ? 'highlight-status' : ''}}">
       <view class="status-meta">
-        <view class="stage-badge">{{order.stageText}}</view>
+        <view class="stage-badge">{{order.stageAlertTitle || order.stageText}}</view>
         <view class="kind-tag">{{order.kindText}} · {{order.createdAtText}}</view>
       </view>
       <!-- 安全守护入口浮标（原型核心体验） -->
@@ -24,15 +33,6 @@
         <text class="sos-icon">🛡️</text>
         <text class="sos-text">安全守护</text>
       </view>
-    </view>
-
-    <view wx:if="{{order.distanceConsent.active}}" class="notice">
-      <view><text>{{order.distanceConsent.title}}</text></view>
-      <view>实测直线距离：{{order.distanceConsent.distanceText}} · 本次阈值：{{order.distanceConsent.thresholdText}}</view>
-      <view>确认有效期至 {{order.distanceConsent.expiresText}}。未同意前订单不推进，请按实际乘车情况选择。</view>
-      <button data-approve="true" bindtap="decideDistance">{{order.distanceConsent.type === 'DROPOFF' ? '同意已送达' : '同意已上车'}}</button>
-      <button data-approve="false" bindtap="decideDistance">拒绝本次请求</button>
-      <button size="mini" bindtap="reportCurrentPosition">更新我的实时位置</button>
     </view>
 
     <!-- 横向流程指示步进条 -->
@@ -84,7 +84,7 @@
         <view class="plate-box">{{order.driver.plate}}</view>
       </view>
       <view class="driver-actions">
-        <view class="action-btn" bindtap="callDriverMock">📞 联系与帮助</view>
+        <view class="action-btn" bindtap="callDriverMock">📞 联系司机 / 客服</view>
         <view class="action-btn" bindtap="openDriverCard">🪪 服务卡</view>
         <view class="action-btn" bindtap="openSafetyPanel">🛡️ 安全守护</view>
       </view>
@@ -255,6 +255,10 @@
       <!-- 投诉记录与后台回复 -->
       <view wx:for="{{order.complaints}}" wx:key="id" class="complaint-history-item">
         <view class="comp-head">投诉状态：<text class="comp-status">{{item.statusText}}</text></view>
+        <view class="btn-group-2 complaint-id-actions">
+          <button size="mini" class="small-btn" data-code="{{order.id}}" bindtap="copyReference">订单编号</button>
+          <button size="mini" class="small-btn" data-code="{{item.id}}" bindtap="copyReference">投诉编号</button>
+        </view>
         <view class="comp-content">{{item.content}}</view>
         <view wx:for="{{item.attachments}}" wx:for-item="attachment" wx:key="id" class="attachment-info" style="font-size: 22rpx; color: #647774; margin-top: 6rpx;">
           已保存凭证图片 {{index+1}}（{{attachment.size}} 字节）

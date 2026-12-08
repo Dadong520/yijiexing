@@ -12,25 +12,6 @@
     </view>
   </view>
 
-  <!-- 安全设置卡片（禁用虚假承诺与未实现能力） -->
-  <view class="section-card">
-    <view class="card-title">安全守护设置 (体验展示)</view>
-    <view class="setting-item">
-      <view class="setting-text">
-        <text class="name">夜间自动守护 (未接入/不可启用)</text>
-        <text class="desc">服务端自动守护接口尚未接入，暂不可启用</text>
-      </view>
-      <switch checked="{{false}}" disabled="{{true}}" bindchange="onToggleNight" color="#087f73" />
-    </view>
-    <view class="setting-item">
-      <view class="setting-text">
-        <text class="name">行程录音保护 (未接入/不可启用)</text>
-        <text class="desc">未接入车载硬件录音与云端加密存储，暂不可启用</text>
-      </view>
-      <switch checked="{{false}}" disabled="{{true}}" bindchange="onToggleAudio" color="#087f73" />
-    </view>
-  </view>
-
   <!-- 紧急联系人卡片 -->
   <view class="section-card">
     <view class="card-header-flex">
@@ -59,6 +40,25 @@
         </view>
       </block>
       <view wx:if="{{contacts.length === 0}}" class="empty-tip">未添加紧急联系人，建议至少添加1位</view>
+    </view>
+  </view>
+
+  <!-- 安全设置卡片（禁用虚假承诺与未实现能力） -->
+  <view class="section-card">
+    <view class="card-title">安全守护设置 (体验展示)</view>
+    <view class="setting-item">
+      <view class="setting-text">
+        <text class="name">夜间自动守护 (未接入/不可启用)</text>
+        <text class="desc">服务端自动守护接口尚未接入，暂不可启用</text>
+      </view>
+      <switch checked="{{false}}" disabled="{{true}}" bindchange="onToggleNight" color="#087f73" />
+    </view>
+    <view class="setting-item">
+      <view class="setting-text">
+        <text class="name">行程录音保护 (未接入/不可启用)</text>
+        <text class="desc">未接入车载硬件录音与云端加密存储，暂不可启用</text>
+      </view>
+      <switch checked="{{false}}" disabled="{{true}}" bindchange="onToggleAudio" color="#087f73" />
     </view>
   </view>
 

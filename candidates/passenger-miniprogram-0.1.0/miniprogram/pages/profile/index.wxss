@@ -447,3 +447,7 @@
   color: #b42318;
   margin-top: 4rpx;
 }
+
+.user-card{position:relative;overflow:hidden;min-height:160rpx;background:linear-gradient(115deg,#e6f6f1,#c0e6e0)}
+.profile-car{position:absolute;right:25rpx;bottom:-28rpx;font-size:160rpx;opacity:.26;pointer-events:none}
+.user-meta,.login-pill{position:relative}

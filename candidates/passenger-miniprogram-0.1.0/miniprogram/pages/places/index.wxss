@@ -1,0 +1,9 @@
+.place-map { width:100%;height:440rpx;display:block;border-radius:18rpx; }
+.places-hint { margin:12rpx 0;text-align:center;color:#52646c;font-size:24rpx; }
+.search-card button { margin:12rpx 0 0; }
+.section-heading { margin:22rpx 0 12rpx; }
+.place-card { display:flex;align-items:center;gap:8rpx; }
+.place-main { flex:1;min-width:0; }
+.place-card button { flex:none; }
+.place-label { color:#075c52;font-size:24rpx;font-weight:700; }
+.place-address { font-size:32rpx;line-height:1.4;overflow-wrap:anywhere; }

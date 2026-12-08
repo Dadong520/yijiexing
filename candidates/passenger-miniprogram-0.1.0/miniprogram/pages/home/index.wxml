@@ -22,7 +22,7 @@
   <view wx:if="{{active}}" class="active-order-banner" bindtap="go" data-url="/pages/order-detail/index?id={{active.id}}">
     <view class="pulse-dot"></view>
     <view class="active-info">
-      <text class="active-title">您有一笔进行中的行程</text>
+      <text class="active-title">{{active.stage === 'ARRIVED' ? '司机已到达上车点' : active.stage === 'WAIT_PAY' ? '行程已结束 · 待支付' : '您有一笔进行中的行程'}}</text>
       <text class="active-sub">点击实时查看司机位置与行程进度 ›</text>
     </view>
   </view>
@@ -45,11 +45,11 @@
     <view class="notice" wx:if="{{availableKinds.length===0}}">当前地区暂无开放的叫车类型，历史行程仍可查看。</view><view class="kind-tabs">
       <view wx:if="{{state.passengerFeatureSwitches.instant !== false}}" class="tab-item {{kind==='STANDARD'?'active':''}}" data-kind="STANDARD" bindtap="chooseKind">
         <text class="tab-icon">🚗</text>
-        <text class="tab-name">现在叫车</text>
+        <text class="tab-name">即刻出发</text>
       </view>
       <view wx:if="{{state.passengerFeatureSwitches.reservation !== false}}" class="tab-item {{kind==='RESERVED'?'active':''}}" data-kind="RESERVED" bindtap="chooseKind">
         <text class="tab-icon">⏰</text>
-        <text class="tab-name">预约用车</text>
+        <text class="tab-name">预约叫车</text>
       </view>
       <view wx:if="{{state.passengerFeatureSwitches.bidding !== false}}" class="tab-item {{kind==='BID'?'active':''}}" data-kind="BID" bindtap="chooseKind">
         <text class="tab-icon">⚡</text>
@@ -61,7 +61,7 @@
     <view class="route-panel">
       <!-- 起点 -->
       <view class="point-row">
-        <view class="point-badge start-badge"></view>
+        <view class="point-badge start-badge">起</view>
         <view class="point-content">
           <view class="point-name {{origin ? '' : 'placeholder'}}" data-purpose="origin" bindtap="choosePoint">
             {{origin ? origin.name : '从哪里出发？'}}
@@ -81,7 +81,7 @@
 
       <!-- 终点 -->
       <view class="point-row">
-        <view class="point-badge end-badge"></view>
+        <view class="point-badge end-badge">终</view>
         <view class="point-content">
           <view class="point-name {{destination ? '' : 'placeholder'}}" data-purpose="destination" bindtap="choosePoint">
             {{destination ? destination.name : '您要去哪里？'}}
@@ -107,46 +107,19 @@
           <view class="picker-inner">🕒 {{scheduledTime || '选择具体时间'}}</view>
         </picker>
       </view>
+      <view class="shortcut-row">
+        <button size="mini" data-minutes="30" bindtap="setReservation">30分钟后</button>
+        <button size="mini" data-minutes="60" bindtap="setReservation">1小时后</button>
+        <button size="mini" data-minutes="120" bindtap="setReservation">2小时后</button>
+      </view>
       <view class="field-tip">预约时间需在未来15分钟至30天内。</view>
     </view>
 
-    <!-- 调度加价选项（体验中未接入派单引擎） -->
-    <view class="extra-field-card">
-      <view class="field-header-flex">
-        <text class="field-title">调度加价（体验中·未接入实际调度费）</text>
-        <text class="field-sub-val">{{priorityFee > 0 ? '+¥' + (priorityFee / 100) : '未加价'}}</text>
-      </view>
-      <view class="priority-options">
-        <view wx:for="{{priorityOptions}}" wx:key="value" 
-              class="priority-chip {{priorityFee === item.value ? 'selected' : ''}}" 
-              bindtap="onSelectPriority" data-value="{{item.value}}">
-          <text class="chip-label">{{item.label}}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 优惠券包查看（待营销服务端接入统一账务） -->
-    <view class="extra-field-card coupon-bar" bindtap="goCoupons">
-      <view class="field-left-flex">
-        <text class="coupon-icon">🎟️</text>
-        <text class="field-title">我的卡券包（待营销服务接入）</text>
-      </view>
-      <view class="field-right-flex">
-        <text class="coupon-placeholder">查看券包明细 ›</text>
-      </view>
-    </view>
-
-    <!-- 乘车人与留言 -->
-    <view class="extra-field-card">
+    <view class="shortcut-row booking-actions">
       <picker range="{{riderOptions}}" range-key="name" bindchange="chooseRider">
-        <view class="rider-select-row">
-          <text class="rider-title">乘车人：</text>
-          <text class="rider-name">{{riderLabel}}（点击切换代叫人）›</text>
-        </view>
+        <view class="booking-shortcut">{{riderId ? riderLabel + '乘车' : '本人乘车'}} ›</view>
       </picker>
-      <view class="remark-row">
-        <input class="remark-input" maxlength="200" placeholder="给司机留言，例如有大件行李、特定上车点" value="{{remark}}" data-field="remark" bindinput="input" />
-      </view>
+      <view class="booking-shortcut" bindtap="editRemark">{{remark ? '编辑备注' : '添加备注'}} ›</view>
     </view>
 
     <!-- 底部确认呼叫按钮 -->
@@ -154,5 +127,16 @@
       {{authenticated ? (kind==='BID' ? '发起竞价呼叫' : '立即呼叫用车') : '登录后呼叫用车'}}
     </button>
     <view class="disclaimer-tip">金额由宜捷行体验服务估算；竞价须选择司机报价。请勿用于真实交通运营。</view>
+  </view>
+</view>
+
+<view wx:if="{{editingRemark}}" class="remark-overlay">
+  <view class="remark-dialog">
+    <view class="field-title">添加用车备注</view>
+    <textarea maxlength="200" placeholder="例如有大件行李或指定上车位置" value="{{draftRemark}}" data-field="draftRemark" bindinput="input" />
+    <view class="shortcut-row">
+      <button size="mini" bindtap="closeRemark">取消</button>
+      <button size="mini" class="primary" bindtap="saveRemark">保存</button>
+    </view>
   </view>
 </view>

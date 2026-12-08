@@ -1,10 +1,12 @@
 'use strict';
-const {createApi,ORIGIN}=require('./api');
+const {createApi,ORIGIN,LEGACY_ORIGIN}=require('./api');
 const copy=v=>JSON.parse(JSON.stringify(v));
 function createStore(options={}) {
  const platform=options.wx || (typeof wx!=='undefined'?wx:null), api=options.api||createApi(platform),key=options.storageKey||'yijiexing.passenger.v1';
  let saved={};try{saved=platform.getStorageSync(key)||{};}catch(_){}
  let config=saved.config||{baseUrl:ORIGIN,access:''},token=saved.token||'',owner=saved.owner||'',pending=saved.pending||[],data=null,epoch=0,issued=0,applied=0,busy=0,error='';const listeners=new Set();let mutation=null;
+ // Both hostnames refer to the same isolated service. Preserve the account and pending request IDs.
+ if(config.baseUrl===LEGACY_ORIGIN)config={baseUrl:ORIGIN,access:''};
  const persist=()=>{try{platform.setStorageSync(key,{config,token,owner,pending});}catch(_){throw new Error('本地重试记录保存失败，请先清理存储空间');}};
  const persistReset=()=>{try{persist();}catch(err){try{if(platform.removeStorageSync)platform.removeStorageSync(key);}catch(_){}throw err;}};
  const snapshot=()=>copy({config:{baseUrl:config.baseUrl,hasAccess:!!config.access},authenticated:!!token,data,busy:!!busy,error,pending:pending.filter(p=>p.owner===owner).map(({owner,...p})=>p)});
