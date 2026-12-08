@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -661,7 +662,7 @@ fun ConnectedHome(
                             val hint = when {
                                 order.kind == OrderKind.BID -> null
                                 availability == GrabAvailability.COMPETING ->
-                                    running?.let { "5 秒竞抢进行中 · 约 ${it.seconds} 秒后同步结果" } ?: "5 秒竞抢已截止 · 正在同步派单结果…"
+                                    running?.let { "5 秒竞抢进行中 · 约 ${it.seconds} 秒后同步结果" } ?: "正在加入竞抢或同步派单结果…"
                                 availability == GrabAvailability.CLOSED_WAITING -> "5 秒竞抢已截止 · 正在同步派单结果…"
                                 order.competition?.status == "OPEN" ->
                                     "5 秒公平竞抢中 · 剩 ${running?.seconds ?: 0} 秒（最近合格司机获派）"
@@ -1488,7 +1489,14 @@ fun ConnectedTrip(
             text = {
                 val pinFocus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { pinFocus.requestFocus() }
-                LaunchedEffect(verifyError) { if (verifyError != null) pinFocus.requestFocus() }
+                val keyboard = LocalSoftwareKeyboardController.current
+                LaunchedEffect(verifyError) {
+                    if (verifyError == "乘客手机尾号不正确") {
+                        pinFocus.requestFocus()
+                        withFrameNanos { }
+                        keyboard?.show()
+                    }
+                }
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     Text("请和乘客核对手机号后四位，输入后点击确认核验上车。", fontSize = 13.sp, color = Muted)
                     Spacer(Modifier.height(14.dp))
@@ -1573,7 +1581,7 @@ fun ConnectedTrip(
                             JSONObject().put("id", order.id).put("phoneTail", tail).put("expectedStage", Stage.ARRIVED.name),
                             onFailure = {
                                 verifyError = it
-                                tail = ""
+                                if (it == "乘客手机尾号不正确") tail = ""
                             },
                         ) {
                             verify = false

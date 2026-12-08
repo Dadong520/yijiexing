@@ -200,6 +200,8 @@ object GrabActions {
     private var pollJob: Job? = null
     private var oneShot: Job? = null
     private var lastStateAt = Long.MIN_VALUE / 2
+    private var lastCompetitionStateStartedAt = Long.MIN_VALUE
+    private val resultCheckAt = mutableMapOf<String, Long>()
     /** /api/state reads currently on the wire from any base poller or the candidate poll. */
     private var inFlight = 0
     private val mutableVersion = MutableStateFlow(0L)
@@ -264,6 +266,8 @@ object GrabActions {
 
     private fun resetLocal() {
         anchors.clear()
+        resultCheckAt.clear()
+        lastCompetitionStateStartedAt = Long.MIN_VALUE
         known.clear()
         pollJob?.cancel()
         pollJob = null
@@ -393,16 +397,16 @@ object GrabActions {
                 val timing = RequestTiming(postStarted, postEnded)
                 val resultNode = data.optJSONObject("result") ?: data
                 val joinedComp = parseCompetition(resultNode)
-                if (data.has("state")) {
-                    observeState(credentials, data, timing = timing)
-                } else if (joinedComp != null) {
+                if (joinedComp?.status == "OPEN" && joinedComp.round == round) {
                     val k = anchorKey(key.orderId, joinedComp.round)
                     known[key.orderId]?.let { prev ->
                         known[key.orderId] = prev.copy(competition = joinedComp)
                     }
-                    if (joinedComp.status == "OPEN") {
-                        CompetitionWindow.anchor(anchors[k], timing, joinedComp.remainingMs)?.let { anchors[k] = it }
-                    }
+                    anchorOpenRound(k, timing, joinedComp.remainingMs)
+                }
+                if (data.has("state")) {
+                    observeState(credentials, data, timing = timing)
+                } else if (joinedComp != null) {
                     if (joinedComp.status != "OPEN" || joinedComp.remainingMs <= 600L) {
                         val getStarted = now()
                         val state = LocalApi.request("GET", "/api/state", credentials = credentials)
@@ -440,12 +444,24 @@ object GrabActions {
      * windows from the measured [timing] of the request that fetched it (null = unmeasured: no new
      * anchor), resolves waiting attempts, then forwards to the other listeners ([from] excluded).
      */
+    private fun anchorOpenRound(key: String, timing: RequestTiming?, remainingMs: Long) {
+        CompetitionWindow.anchor(anchors[key], timing, remainingMs)?.let { anchors[key] = it }
+        // The display stops conservatively. For the result read use the latest possible
+        // server deadline from this sample, so a request just before expiry cannot occupy it.
+        if (timing != null) {
+            val upper = timing.receivedAt + remainingMs
+            resultCheckAt[key] = minOf(resultCheckAt[key] ?: upper, upper)
+        }
+    }
+
     fun observeState(credentials: LocalApi.Credentials, data: JSONObject, from: Any? = null, timing: RequestTiming? = null) {
         if (!LocalApi.isCurrent(credentials)) return
         val account = driverAccount(data)
         val rows = data.optJSONObject("state")?.optJSONArray("orders") ?: return
         if (account.isBlank()) return
         bindAccount(account)
+        if (timing != null && timing.startedAt < lastCompetitionStateStartedAt) return
+        if (timing != null) lastCompetitionStateStartedAt = timing.startedAt
         val t = now()
         lastStateAt = t
         known.clear()
@@ -460,10 +476,11 @@ object GrabActions {
                 val k = anchorKey(id, c.round)
                 liveAnchors += k
                 // Keep the old anchor if this payload was unmeasured; never extend an existing one.
-                CompetitionWindow.anchor(anchors[k], timing, c.remainingMs)?.let { anchors[k] = it }
+                anchorOpenRound(k, timing, c.remainingMs)
             }
         }
         anchors.keys.retainAll(liveAnchors)
+        resultCheckAt.keys.retainAll(liveAnchors)
         watch.awaiting().forEach { a ->
             val outcome = CompetitionVerdicts.resolve(a.key, data, sentConfirmed = a.phase == CompetitionWatch.Phase.PENDING)
             when {
@@ -503,27 +520,26 @@ object GrabActions {
                 val baseWait = watch.nextPollDelay(nowMs) ?: break
                 val nextDeadline = watch.awaiting().mapNotNull { a ->
                     val r = a.key.round.toIntOrNull() ?: return@mapNotNull null
-                    anchors[anchorKey(a.key.orderId, r)]
+                    resultCheckAt[anchorKey(a.key.orderId, r)]
                 }.minOrNull()
                 val wait = when {
                     nextDeadline == null -> baseWait
-                    nextDeadline >= nowMs -> minOf(baseWait, (nextDeadline - nowMs + 150L).coerceAtLeast(200L))
+                    nextDeadline >= nowMs -> (nextDeadline - nowMs).coerceAtLeast(1L)
                     nowMs - nextDeadline <= 6_000L -> minOf(baseWait, 600L)
                     else -> baseWait
                 }
                 delay(wait)
                 if (generation != watch.generation || !LocalApi.isCurrent(credentials)) break
-                var spins = 0
-                while (inFlight > 0 && spins < 20 && isActive) {
-                    delay(75L)
-                    spins++
-                }
-                if (generation != watch.generation || !LocalApi.isCurrent(credentials)) break
-                if (inFlight == 0 && watch.awaiting().isNotEmpty() && now() - lastStateAt >= 300L) {
+                val deadlineDue = nextDeadline != null && now() >= nextDeadline
+                // One bounded result read can pass an old periodic read at the deadline.
+                // The older response cannot replace the competition state it has fetched.
+                if (watch.awaiting().isNotEmpty() &&
+                    (deadlineDue || (inFlight == 0 && now() - lastStateAt >= 300L))
+                ) {
                     inFlight++
                     try {
                         val started = now()
-                        val data = LocalApi.request("GET", "/api/state", credentials = credentials)
+                        val data = LocalApi.request("GET", "/api/state", credentials = credentials, stateReadTimeoutMs = 2_500)
                         if (generation != watch.generation) break
                         observeState(credentials, data, timing = RequestTiming(started, now()))
                     } catch (e: CancellationException) {
