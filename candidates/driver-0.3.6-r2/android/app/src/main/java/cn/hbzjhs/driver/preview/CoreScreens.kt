@@ -1031,6 +1031,7 @@ fun ConnectedTrip(
     val hasPendingWaypoints = order.stage == Stage.TRIP && order.pendingWaypoints.isNotEmpty()
     val consentState = driverDistanceConsentState(order.id, order.stage.name, store)
     val distancePending = consentState == DistanceConsentUiState.PENDING
+    val canReRequest = !tripBusy && !hasPendingWaypoints && !order.destinationPending && !distancePending
     var verify by remember(order.id) { mutableStateOf(false) }
     var tail by rememberSaveable(order.id) { mutableStateOf("") }
     var verifyError by remember(order.id) { mutableStateOf<String?>(null) }
@@ -1047,7 +1048,8 @@ fun ConnectedTrip(
             else -> order.stage.title
         }
     val action = driverTripPrimaryActionLabel(order.stage, order.destinationPending, hasPendingWaypoints, consentState)
-    val triggerPrimaryAction: () -> Unit = {
+    val triggerPrimaryAction: () -> Unit = action@{
+        if (store.loading.value || distancePending || hasPendingWaypoints) return@action
         when (order.stage) {
             Stage.ARRIVED -> {
                 if (order.destinationPending) {
@@ -1219,7 +1221,9 @@ fun ConnectedTrip(
                         }
                 }
             }
-            item { DriverTripDistanceCard(order.id, order.stage.name, store, onRelocate = { navigate("relocate") }, onReRequest = triggerPrimaryAction) }
+            item {
+                DriverTripDistanceCard(order.id, order.stage.name, store, onRelocate = { navigate("relocate") }, onReRequest = triggerPrimaryAction, reRequestEnabled = canReRequest)
+            }
             // The summary's RouteStops already lists every stop; the separate card only carries the
             // TRIP-stage arrival confirmations, so the same route is not shown twice elsewhere.
             if (order.stage == Stage.TRIP && order.waypoints.isNotEmpty()) item { TripWaypoints(order, store, onMessage) }
@@ -1389,7 +1393,9 @@ fun ConnectedTrip(
                         if (order.stage == Stage.TRIP && order.waypoints.isNotEmpty()) item { TripWaypoints(order, store, onMessage) }
                         else item { SheetCard { RouteStops(order, compact = true, prominent = true) } }
                         if (order.shared && order.passengerRemark.isNotBlank()) item { SheetCard { PassengerRemarkLine(order) } }
-                        item { DriverTripDistanceCard(order.id, order.stage.name, store, onRelocate = { navigate("relocate") }, onReRequest = triggerPrimaryAction) }
+                        item {
+                            DriverTripDistanceCard(order.id, order.stage.name, store, onRelocate = { navigate("relocate") }, onReRequest = triggerPrimaryAction, reRequestEnabled = canReRequest)
+                        }
                         if (order.stage == Stage.ARRIVED)
                             item {
                                 SheetCard {

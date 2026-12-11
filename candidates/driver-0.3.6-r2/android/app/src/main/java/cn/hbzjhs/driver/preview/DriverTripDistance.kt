@@ -69,7 +69,7 @@ internal fun resolveDistanceConsentState(order: JSONObject?, stage: String, nowM
     val consent = order?.optJSONObject("distanceConsent") ?: return DistanceConsentUiState.NONE
     val status = consent.optString("status")
     val expectedStage = consent.optString("expectedStage")
-    if (expectedStage.isNotBlank() && expectedStage != stage) return DistanceConsentUiState.NONE
+    if (expectedStage != stage) return DistanceConsentUiState.NONE
     val expiresEpoch = parseIsoToEpochMilli(consent.optString("expiresAt"))
     val expired = expiresEpoch != null && nowMs >= expiresEpoch
     return when {
@@ -144,6 +144,7 @@ fun DriverTripDistanceCard(
     store: ConnectedStore,
     onRelocate: (() -> Unit)? = null,
     onReRequest: (() -> Unit)? = null,
+    reRequestEnabled: Boolean = true,
 ) {
     val rawPayload by store.payload.collectAsState()
     val order = findOrder(rawPayload, orderId) ?: return
@@ -178,21 +179,16 @@ fun DriverTripDistanceCard(
     val typeLabel = if (type == "DROPOFF") "送达" else "接客(上车)"
 
     val expiresEpoch = parseIsoToEpochMilli(consent.optString("expiresAt"))
-    var remainingSeconds by remember(consent.optString("expiresAt")) {
-        mutableStateOf(
-            expiresEpoch?.let { Math.max(0L, (it - System.currentTimeMillis()) / 1000L) } ?: 0L
-        )
-    }
-
-    LaunchedEffect(expiresEpoch) {
-        if (expiresEpoch == null) return@LaunchedEffect
-        while (true) {
-            val diff = (expiresEpoch - System.currentTimeMillis()) / 1000L
-            remainingSeconds = Math.max(0L, diff)
-            if (diff <= 0L) break
-            delay(1000L)
+    val nowMs by produceState(System.currentTimeMillis(), expiresEpoch) {
+        if (expiresEpoch == null) return@produceState
+        while (value < expiresEpoch) {
+            delay(minOf(1_000L, (expiresEpoch - System.currentTimeMillis()).coerceAtLeast(1L)))
+            value = System.currentTimeMillis()
         }
     }
+    val remainingMs = expiresEpoch?.minus(nowMs)?.coerceAtLeast(0L)
+    val remainingSeconds = remainingMs?.let { (it + 999L) / 1_000L }
+    val canShowReRequest = onReRequest != null && expectedStage == stage
 
     val distanceMeters = if (consent.has("distanceMeters") && !consent.isNull("distanceMeters")) {
         "${consent.optInt("distanceMeters")} 米"
@@ -207,7 +203,7 @@ fun DriverTripDistanceCard(
     }
 
     val reasonText = translateDistanceReason(consent.optString("reason"))
-    val isExpired = remainingSeconds <= 0 && expiresEpoch != null
+    val isExpired = remainingMs == 0L
 
     SheetCard {
         when {
@@ -224,7 +220,7 @@ fun DriverTripDistanceCard(
                         color = GreenStrong
                     )
                     Pill(
-                        "${remainingSeconds}秒",
+                        remainingSeconds?.let { "${it}秒" } ?: "有效期待同步",
                         Warm,
                         WarmSoft,
                     )
@@ -250,9 +246,9 @@ fun DriverTripDistanceCard(
                 Text("乘客已拒绝本次${typeLabel}确认", fontWeight = FontWeight.Bold, fontSize = DriverType.Title, color = Warm)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("订单维持当前阶段。司机可调整定位或与乘客沟通后，点击下方“重新请求确认”。", fontSize = DriverType.Body, color = Ink)
-                if (onReRequest != null) {
+                if (canShowReRequest && onReRequest != null) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    PrimaryButton("重新请求确认", onClick = onReRequest)
+                    PrimaryButton("重新请求确认", enabled = reRequestEnabled, onClick = onReRequest)
                 }
                 if (onRelocate != null) {
                     Spacer(modifier = Modifier.height(6.dp))
@@ -265,9 +261,9 @@ fun DriverTripDistanceCard(
                 Text("乘客长时间未选择，确认请求已失效", fontWeight = FontWeight.Bold, fontSize = DriverType.Title, color = Danger)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("订单维持当前阶段。请核实双方定位后点击下方“重新请求确认”。", fontSize = DriverType.Body, color = Ink)
-                if (onReRequest != null) {
+                if (canShowReRequest && onReRequest != null) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    PrimaryButton("重新请求确认", onClick = onReRequest)
+                    PrimaryButton("重新请求确认", enabled = reRequestEnabled, onClick = onReRequest)
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 BusinessOutlinedButton(onClick = { store.refresh() }, modifier = Modifier.fillMaxWidth()) {

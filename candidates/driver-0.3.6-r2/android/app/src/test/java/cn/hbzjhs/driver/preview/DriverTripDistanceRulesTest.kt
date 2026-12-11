@@ -52,6 +52,19 @@ class DriverTripDistanceRulesTest {
     }
 
     @Test
+    fun `retry is withheld until the exact consent deadline or when stage is missing`() {
+        val expiry = "2026-12-11T02:00:00Z"
+        val at = java.time.Instant.parse(expiry).toEpochMilli()
+        val pending = orderWithConsent("PENDING", "TRIP", expiry)
+        assertEquals(DistanceConsentUiState.PENDING, resolveDistanceConsentState(pending, "TRIP", at - 1))
+        assertEquals(DistanceConsentUiState.EXPIRED, resolveDistanceConsentState(pending, "TRIP", at))
+        assertEquals(
+            DistanceConsentUiState.NONE,
+            resolveDistanceConsentState(orderWithConsent("REJECTED", "", expiry), "TRIP", at),
+        )
+    }
+
+    @Test
     fun `driverTripPrimaryActionLabel appends 重新请求 when passenger rejected or timed out`() {
         assertEquals(
             "等待乘客同意",
