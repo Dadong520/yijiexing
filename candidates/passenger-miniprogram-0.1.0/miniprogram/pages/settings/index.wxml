@@ -1,1 +1,312 @@
-<view class="notice">独立体验环境 · 短信、支付与退款均为模拟</view><view wx:if="{{error}}" class="error">{{error}}</view><view wx:for="{{pending}}" wx:key="requestId" class="notice">{{item.actionText}} · {{item.statusText}}<button size="mini" data-id="{{item.requestId}}" bindtap="retry">原请求重试</button></view><view class="page"><button wx:if="{{!authenticated}}" bindtap="login">请先登录</button><block wx:if="{{section==='profile'}}"><view class="title">个人资料</view><view class="card"><input placeholder="姓名（2—30字）" data-field="name" value="{{name}}" bindinput="input"/><view class="muted">当前：{{state.passenger.name}} · {{state.passenger.cityName}}</view><picker range="{{state.regions}}" range-key="name" bindchange="city"><view class="point">{{regionName || '选择服务城市'}}</view></picker><view class="muted">进行中的行程结束后才能切换城市。</view><button class="primary" bindtap="saveProfile" disabled="{{busy}}">保存资料</button></view></block><block wx:if="{{section==='riders'}}"><view class="title">乘车人管理</view><view class="card" wx:for="{{state.riders}}" wx:key="id"><view class="subtitle">{{item.name}} · {{item.mobile}}</view><view class="row"><button size="mini" data-id="{{item.id}}" bindtap="editRider">编辑</button><button size="mini" data-id="{{item.id}}" bindtap="removeRider">删除</button></view></view><view class="card"><view class="subtitle">{{editId?'编辑乘车人':'添加乘车人'}}</view><input placeholder="乘车人姓名" value="{{name}}" data-field="name" bindinput="input"/><input type="number" maxlength="11" placeholder="乘车人手机号" value="{{mobile}}" data-field="mobile" bindinput="input"/><button class="primary" bindtap="saveRider" disabled="{{busy}}">保存乘车人</button><view class="muted">代叫行程使用实际乘车人的手机号尾号核验。</view></view></block><block wx:if="{{section==='invoices'}}"><view class="title">发票与模拟回执</view><view class="notice">仅提供体验回执，不是税务发票，不能报销。未连接开票平台，不发送邮件。</view><view class="card" wx:for="{{state.invoiceTitles}}" wx:key="id"><view class="subtitle">{{item.title}}</view><view>{{item.type==='COMPANY'?'企业':'个人'}} {{item.taxNumber}}</view><view>{{item.email}}</view><view class="row"><button size="mini" data-id="{{item.id}}" bindtap="editTitle">编辑</button><button size="mini" data-id="{{item.id}}" bindtap="removeTitle">删除</button></view></view><view class="card"><view class="subtitle">{{editId?'修改抬头':'添加抬头'}}</view><view class="row"><button size="mini" data-type="PERSONAL" bindtap="invoiceType">个人{{invoiceType==='PERSONAL'?' ✓':''}}</button><button size="mini" data-type="COMPANY" bindtap="invoiceType">企业{{invoiceType==='COMPANY'?' ✓':''}}</button></view><input placeholder="抬头名称" value="{{title}}" data-field="title" bindinput="input"/><input wx:if="{{invoiceType==='COMPANY'}}" placeholder="企业税号" value="{{taxNumber}}" data-field="taxNumber" bindinput="input"/><input placeholder="邮箱（可选，不实际发送）" value="{{email}}" data-field="email" bindinput="input"/><button bindtap="saveTitle" disabled="{{busy}}">保存抬头</button></view><view wx:if="{{state.passengerFeatureSwitches.invoice===false}}" class="notice">当前地区未开放新的开票服务；历史订单按各自服务地区判断申请资格，历史回执始终可查。</view><view wx:if="{{state.passengerFeatureSwitches.invoice!==false || eligibleOrders.length>0}}" class="card"><view class="subtitle">申请模拟回执</view><picker range="{{state.invoiceTitles}}" range-key="title" bindchange="titlePick"><view class="point">{{titleLabel}}</view></picker><view class="empty" wx:if="{{!eligibleOrders.length}}">暂无已完成并已支付的行程。</view><view wx:for="{{eligibleOrders}}" wx:key="id" class="point"><view>{{item.origin}} → {{item.destination}}</view><button size="mini" data-id="{{item.id}}" bindtap="apply" disabled="{{busy}}">申请模拟回执</button></view></view><view wx:for="{{state.invoices}}" wx:key="id" class="card"><view>{{item.title}} · {{item.statusText}}</view><view class="muted">{{item.notice}} {{item.createdAtText}}</view></view></block><block wx:if="{{section==='blocked'}}"><view class="title">屏蔽司机</view><view class="empty" wx:if="{{!state.blockedDrivers.length}}">暂无屏蔽司机，可在已结束的行程中操作。</view><view class="card" wx:for="{{state.blockedDrivers}}" wx:key="driverId"><view>{{item.name}} · {{item.plate}}</view><view class="muted">{{item.reason}}</view><button data-id="{{item.driverId}}" bindtap="unblock">解除屏蔽</button></view></block><block wx:if="{{section==='feedback'}}"><view class="title">意见反馈</view><view class="card"><textarea maxlength="2000" placeholder="请描述建议或问题（5—2000字）" value="{{content}}" data-field="content" bindinput="input"/><button class="primary" bindtap="feedback" disabled="{{busy}}">提交反馈</button></view><view wx:for="{{state.feedback}}" wx:key="id" class="card"><view>{{item.content}}</view><view class="muted">{{item.statusText}} {{item.createdAtText}}</view><view>{{item.reply}}</view></view></block><block wx:if="{{section==='support'}}"><view class="title">公告与客服</view><view class="card"><view class="subtitle">公司客服电话</view><view>{{state.company.name}}</view><view>{{state.company.supportPhone || state.company.statusText}}</view><view class="muted">优先使用当前订单公司，其次本人选择；不改变历史订单或派单归属。</view><button wx:if="{{state.company.supportPhone}}" bindtap="callCompany">联系公司客服</button><view wx:for="{{state.operations.companies}}" wx:key="id"><button data-id="{{item.id}}" bindtap="selectCompany" disabled="{{busy}}">选择 {{item.name}}</button></view><button bindtap="selectCompany" disabled="{{busy}}">清除本人选择</button></view><view wx:for="{{state.notices}}" wx:key="index" class="card"><view class="subtitle">{{item.title}}</view><view>{{item.content}}</view></view><view wx:for="{{state.support.notices}}" wx:key="id" class="card"><view class="subtitle">{{item.title}}</view><view>{{item.content}}</view></view><view class="card"><view class="subtitle">服务能力说明</view><view>{{state.support.notice}}</view><view wx:for="{{state.support.capabilities}}" wx:key="key" class="point"><view>{{item.label}} · {{item.statusText}}</view><view class="muted">{{item.notice}}</view></view><view class="notice">实时聊天、电话中继与外部推送未配置；公司电话由后台维护。行程问题请在订单中提交投诉，其他建议可提交反馈。</view></view></block></view>
+<view class="notice">独立体验环境 · 短信、支付与退款均为模拟</view>
+<view wx:if="{{error}}" class="error">{{error}}</view>
+<view wx:for="{{pending}}" wx:key="requestId" class="notice">
+  {{item.actionText}} · {{item.statusText}}
+  <button size="mini" data-id="{{item.requestId}}" bindtap="retry">原请求重试</button>
+</view>
+
+<view class="page settings-page">
+  <view wx:if="{{!authenticated}}" class="empty-state-box">
+    <image class="empty-illustration" src="/assets/empty/empty-list.png" mode="aspectFit" />
+    <view class="empty-state-title">请先登录体验账户</view>
+    <view class="empty-state-sub">登录后可管理个人设置、发票与投诉记录</view>
+    <button class="primary settings-login-btn" bindtap="login">前往登录</button>
+  </view>
+
+  <!-- 个人资料 -->
+  <block wx:if="{{section==='profile'}}">
+    <view class="title">个人资料</view>
+    <view class="card settings-card">
+      <input placeholder="姓名（2—30字）" data-field="name" value="{{name}}" bindinput="input" />
+      <view class="muted">当前：{{state.passenger.name}} · {{state.passenger.cityName}}</view>
+      <picker range="{{state.regions}}" range-key="name" bindchange="city">
+        <view class="picker-selector-box">{{regionName || '选择服务城市'}} ▾</view>
+      </picker>
+      <view class="muted">进行中的行程结束后才能切换城市。</view>
+      <button class="primary" bindtap="saveProfile" disabled="{{busy}}">保存资料</button>
+    </view>
+  </block>
+
+  <!-- 乘车人管理（弹窗新增） -->
+  <block wx:if="{{section==='riders'}}">
+    <view class="page-header-row">
+      <view class="title">乘车人管理</view>
+      <button class="header-add-btn" bindtap="openRiderModal">+ 添加乘车人</button>
+    </view>
+    <view class="muted">代叫行程使用实际乘车人的手机号尾号核验。</view>
+    <view wx:if="{{!state.riders || !state.riders.length}}" class="empty-state-box">
+      <image class="empty-illustration" src="/assets/empty/empty-list.png" mode="aspectFit" />
+      <view class="empty-state-title">暂未添加代叫乘车人</view>
+      <view class="empty-state-sub">点击右上角“+ 添加乘车人”预先保存联系人</view>
+    </view>
+    <view class="card settings-card" wx:for="{{state.riders}}" wx:key="id">
+      <view class="item-row-between">
+        <view class="item-main">
+          <view class="item-title">{{item.name}}</view>
+          <view class="item-sub">{{item.mobile}}</view>
+        </view>
+        <view class="inline-actions">
+          <button size="mini" class="btn-edit-pill" data-id="{{item.id}}" bindtap="editRider">编辑</button>
+          <button size="mini" class="btn-del-pill" data-id="{{item.id}}" bindtap="removeRider">删除</button>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 发票与模拟回执 -->
+  <block wx:if="{{section==='invoices'}}">
+    <view class="page-header-row">
+      <view class="title">发票与模拟回执</view>
+      <button class="header-add-btn" bindtap="openTitleModal">+ 添加抬头</button>
+    </view>
+    <view class="invoice-notice-bar">仅提供体验回执，不是税务发票，不能报销。未连接开票平台，不发送邮件。</view>
+
+    <!-- 抬头列表卡片 -->
+    <view class="card settings-card">
+      <view class="card-section-head">
+        <text class="subtitle">我的发票抬头</text>
+        <text class="section-count">{{(state.invoiceTitles && state.invoiceTitles.length) || 0}} 个</text>
+      </view>
+      <view wx:if="{{!state.invoiceTitles || !state.invoiceTitles.length}}" class="empty-state-box empty-inline">
+        <image class="empty-illustration" src="/assets/empty/empty-list.png" mode="aspectFit" />
+        <view class="empty-state-title">暂未保存发票抬头</view>
+        <view class="empty-state-sub">添加抬头后可为已支付行程申请模拟回执</view>
+        <button class="primary inline-cta-btn" bindtap="openTitleModal">+ 添加发票抬头</button>
+      </view>
+      <view wx:for="{{state.invoiceTitles}}" wx:key="id" class="title-list-item">
+        <view class="item-main">
+          <view class="title-name-row">
+            <text class="type-pill">{{item.type==='COMPANY' ? '企业' : '个人'}}</text>
+            <text class="item-title">{{item.title}}</text>
+          </view>
+          <view wx:if="{{item.taxNumber || item.email}}" class="item-sub">{{item.taxNumber}} {{item.email}}</view>
+        </view>
+        <view class="inline-actions">
+          <button size="mini" class="btn-edit-pill" data-id="{{item.id}}" bindtap="editTitle">编辑</button>
+          <button size="mini" class="btn-del-pill" data-id="{{item.id}}" bindtap="removeTitle">删除</button>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{state.passengerFeatureSwitches.invoice===false}}" class="notice">
+      当前地区未开放新的开票服务；历史订单按各自服务地区判断申请资格，历史回执始终可查。
+    </view>
+
+    <!-- 选择抬头并申请回执 -->
+    <view wx:if="{{state.passengerFeatureSwitches.invoice!==false || eligibleOrders.length>0}}" class="card settings-card">
+      <view class="card-section-head">
+        <text class="subtitle">申请模拟回执</text>
+      </view>
+      <view class="selector-group">
+        <view class="selector-label">选择开票抬头</view>
+        <view wx:if="{{state.invoiceTitles && state.invoiceTitles.length}}" class="title-chip-list">
+          <view wx:for="{{state.invoiceTitles}}" wx:key="id" class="title-chip {{titleId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="selectTitleChip">
+            <text class="title-chip-name">{{item.type==='COMPANY' ? '企业' : '个人'}} · {{item.title}}</text>
+            <text wx:if="{{titleId === item.id}}" class="title-chip-check">已选 ✓</text>
+          </view>
+          <picker range="{{state.invoiceTitles}}" range-key="title" bindchange="titlePick">
+            <view class="picker-selector-box">下拉切换抬头：{{titleLabel}} ▾</view>
+          </picker>
+        </view>
+        <view wx:else class="no-title-bar">
+          <text class="no-title-hint">请先添加一个发票抬头后再申请回执</text>
+          <button size="mini" class="btn-edit-pill" bindtap="openTitleModal">立即添加</button>
+        </view>
+      </view>
+
+      <view wx:if="{{!eligibleOrders.length}}" class="empty-state-box empty-inline">
+        <image class="empty-illustration" src="/assets/empty/empty-orders.png" mode="aspectFit" />
+        <view class="empty-state-title">暂无可开票的已支付行程</view>
+        <view class="empty-state-sub">完成行程并模拟支付后，可在此勾选抬头申请回执</view>
+      </view>
+      <view wx:for="{{eligibleOrders}}" wx:key="id" class="eligible-order-card">
+        <view class="eligible-order-top">
+          <text class="kind-pill">{{item.kindText || '用车行程'}}</text>
+          <text class="eligible-fare">{{item.fareText}}</text>
+        </view>
+        <view class="eligible-point"><text class="point-badge-s start">起</text><text class="eligible-addr">{{item.origin}}</text></view>
+        <view class="eligible-point"><text class="point-badge-s end">终</text><text class="eligible-addr">{{item.destination}}</text></view>
+        <view class="eligible-order-foot">
+          <text class="muted">{{item.createdAtText}}</text>
+          <button class="apply-invoice-btn" data-id="{{item.id}}" bindtap="apply" disabled="{{busy}}">申请模拟回执</button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 已生成回执记录 -->
+    <view class="card settings-card">
+      <view class="card-section-head">
+        <text class="subtitle">已申请回执记录</text>
+        <text class="section-count">{{(state.invoices && state.invoices.length) || 0}} 份</text>
+      </view>
+      <view wx:if="{{!state.invoices || !state.invoices.length}}" class="empty-state-box empty-inline">
+        <image class="empty-illustration" src="/assets/empty/empty-list.png" mode="aspectFit" />
+        <view class="empty-state-title">暂无开票回执记录</view>
+      </view>
+      <view wx:for="{{state.invoices}}" wx:key="id" class="invoice-record-item">
+        <view class="item-row-between">
+          <text class="item-title">{{item.title}}</text>
+          <text class="badge">{{item.statusText}}</text>
+        </view>
+        <view class="muted">{{item.notice}} · {{item.createdAtText}}</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 我的投诉记录 -->
+  <block wx:if="{{section==='complaints'}}">
+    <view class="page-header-row">
+      <view class="title">我的投诉记录</view>
+    </view>
+    <view wx:if="{{!complaintRecords.length}}" class="empty-state-box">
+      <image class="empty-illustration" src="/assets/empty/empty-list.png" mode="aspectFit" />
+      <view class="empty-state-title">暂无投诉记录</view>
+      <view class="empty-state-sub">如遇绕路、费用异常或服务问题，可在订单详情页提交投诉</view>
+    </view>
+    <view wx:for="{{complaintRecords}}" wx:key="id" class="card settings-card complaint-card">
+      <view class="item-row-between">
+        <text class="item-title">{{item.reason}}</text>
+        <text class="complaint-status {{item.status === 'REPLIED' ? 'replied' : ''}}">{{item.statusText}}</text>
+      </view>
+      <view class="complaint-route">{{item.origin}} → {{item.destination}}</view>
+      <view class="complaint-meta">
+        <text wx:if="{{item.driverName}}">{{item.driverName}} {{item.driverPlate}} · </text>
+        <text>{{item.createdAtText}}</text>
+      </view>
+      <view class="complaint-body-text">{{item.content}}</view>
+      <view wx:if="{{item.attachmentsCount > 0}}" class="muted">已上传凭证图片 {{item.attachmentsCount}} 张</view>
+      <view wx:if="{{item.reply}}" class="complaint-reply-box">
+        <view class="complaint-reply-tag">客服回复</view>
+        <view class="complaint-reply-text">{{item.reply}}</view>
+      </view>
+      <view class="complaint-actions-row">
+        <button size="mini" class="btn-edit-pill" data-code="{{item.orderId}}" bindtap="copyReference">订单编号</button>
+        <button size="mini" class="btn-edit-pill" data-code="{{item.id}}" bindtap="copyReference">投诉编号</button>
+        <button size="mini" class="btn-primary-pill" data-id="{{item.orderId}}" bindtap="openOrder">查看行程</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- 屏蔽司机 -->
+  <block wx:if="{{section==='blocked'}}">
+    <view class="title">屏蔽司机</view>
+    <view wx:if="{{!state.blockedDrivers || !state.blockedDrivers.length}}" class="empty-state-box">
+      <image class="empty-illustration" src="/assets/empty/empty-list.png" mode="aspectFit" />
+      <view class="empty-state-title">暂无屏蔽司机</view>
+      <view class="empty-state-sub">可在已结束的行程详情页选择屏蔽指定司机</view>
+    </view>
+    <view class="card settings-card" wx:for="{{state.blockedDrivers}}" wx:key="driverId">
+      <view class="item-row-between">
+        <view class="item-main">
+          <view class="item-title">{{item.name}} · {{item.plate}}</view>
+          <view class="muted">{{item.reason}}</view>
+        </view>
+        <button size="mini" class="btn-del-pill" data-id="{{item.driverId}}" bindtap="unblock">解除屏蔽</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- 意见反馈 -->
+  <block wx:if="{{section==='feedback'}}">
+    <view class="title">意见反馈</view>
+    <view class="card settings-card">
+      <textarea maxlength="2000" placeholder="请描述建议或问题（5—2000字）" value="{{content}}" data-field="content" bindinput="input" />
+      <button class="primary" bindtap="feedback" disabled="{{busy}}">提交反馈</button>
+    </view>
+    <view wx:if="{{!state.feedback || !state.feedback.length}}" class="empty-state-box">
+      <image class="empty-illustration" src="/assets/empty/empty-list.png" mode="aspectFit" />
+      <view class="empty-state-title">暂无反馈记录</view>
+    </view>
+    <view class="card settings-card" wx:for="{{state.feedback}}" wx:key="id">
+      <view class="item-title">{{item.content}}</view>
+      <view class="muted">{{item.statusText}} · {{item.createdAtText}}</view>
+      <view wx:if="{{item.reply}}" class="complaint-reply-box">
+        <view class="complaint-reply-tag">平台回复</view>
+        <view class="complaint-reply-text">{{item.reply}}</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 公告与客服 -->
+  <block wx:if="{{section==='support'}}">
+    <view class="title">公告与客服</view>
+    <view class="card settings-card">
+      <view class="subtitle">公司客服电话</view>
+      <view class="item-title" style="margin-top: 8rpx;">{{state.company.name}}</view>
+      <view class="muted">{{state.company.supportPhone || state.company.statusText}}</view>
+      <view class="muted">优先使用当前订单公司，其次本人选择；不改变历史订单或派单归属。</view>
+      <button wx:if="{{state.company.supportPhone}}" class="primary" bindtap="callCompany">联系公司客服</button>
+      <view wx:for="{{state.operations.companies}}" wx:key="id">
+        <button data-id="{{item.id}}" bindtap="selectCompany" disabled="{{busy}}">选择 {{item.name}}</button>
+      </view>
+      <button bindtap="selectCompany" disabled="{{busy}}">清除本人选择</button>
+    </view>
+    <view wx:for="{{state.notices}}" wx:key="index" class="card settings-card">
+      <view class="subtitle">{{item.title}}</view>
+      <view class="muted">{{item.content}}</view>
+    </view>
+    <view wx:for="{{state.support.notices}}" wx:key="id" class="card settings-card">
+      <view class="subtitle">{{item.title}}</view>
+      <view class="muted">{{item.content}}</view>
+    </view>
+    <view class="card settings-card">
+      <view class="subtitle">服务能力说明</view>
+      <view class="muted">{{state.support.notice}}</view>
+      <view wx:for="{{state.support.capabilities}}" wx:key="key" class="point">
+        <view class="item-title">{{item.label}} · {{item.statusText}}</view>
+        <view class="muted">{{item.notice}}</view>
+      </view>
+      <view class="notice">实时聊天、电话中继与外部推送未配置；公司电话由后台维护。行程问题请在订单中提交投诉，其他建议可提交反馈。</view>
+    </view>
+  </block>
+</view>
+
+<!-- 添加/编辑乘车人弹窗 -->
+<view wx:if="{{showRiderModal}}" class="uni-modal-mask">
+  <view class="uni-modal-card">
+    <view class="uni-modal-header">
+      <view class="uni-modal-title">{{editId ? '编辑乘车人' : '添加乘车人'}}</view>
+      <view class="uni-modal-badge">代叫用车</view>
+    </view>
+    <view class="uni-modal-body">
+      <text class="uni-field-label">乘车人姓名</text>
+      <input placeholder="请输入乘车人姓名" value="{{name}}" data-field="name" bindinput="input" />
+      <text class="uni-field-label">乘车人手机号（11位）</text>
+      <input type="number" maxlength="11" placeholder="请输入11位手机号" value="{{mobile}}" data-field="mobile" bindinput="input" />
+      <view class="muted">代叫行程上车时使用实际乘车人手机号后四位核验。</view>
+    </view>
+    <view class="uni-modal-footer">
+      <button class="uni-btn-cancel" bindtap="closeRiderModal">取消</button>
+      <button class="uni-btn-primary" bindtap="saveRider" disabled="{{busy}}">保存乘车人</button>
+    </view>
+  </view>
+</view>
+
+<!-- 添加/修改发票抬头弹窗 -->
+<view wx:if="{{showTitleModal}}" class="uni-modal-mask">
+  <view class="uni-modal-card">
+    <view class="uni-modal-header">
+      <view class="uni-modal-title">{{editId ? '修改发票抬头' : '添加发票抬头'}}</view>
+      <view class="uni-modal-badge">{{invoiceType==='COMPANY' ? '企业' : '个人'}}</view>
+    </view>
+    <view class="uni-modal-body">
+      <text class="uni-field-label">抬头类型</text>
+      <view class="type-seg-row">
+        <view class="type-seg-item {{invoiceType==='PERSONAL' ? 'active' : ''}}" data-type="PERSONAL" bindtap="invoiceType">个人</view>
+        <view class="type-seg-item {{invoiceType==='COMPANY' ? 'active' : ''}}" data-type="COMPANY" bindtap="invoiceType">企业</view>
+      </view>
+      <text class="uni-field-label">抬头名称</text>
+      <input placeholder="请输入抬头名称" value="{{title}}" data-field="title" bindinput="input" />
+      <block wx:if="{{invoiceType==='COMPANY'}}">
+        <text class="uni-field-label">企业税号</text>
+        <input placeholder="请输入纳税人识别号" value="{{taxNumber}}" data-field="taxNumber" bindinput="input" />
+      </block>
+      <text class="uni-field-label">接收邮箱（可选）</text>
+      <input placeholder="可选，模拟环境不实际发送邮件" value="{{email}}" data-field="email" bindinput="input" />
+    </view>
+    <view class="uni-modal-footer">
+      <button class="uni-btn-cancel" bindtap="closeTitleModal">取消</button>
+      <button class="uni-btn-primary" bindtap="saveTitle" disabled="{{busy}}">保存抬头</button>
+    </view>
+  </view>
+</view>

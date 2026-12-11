@@ -80,7 +80,8 @@ Page({
   },
 
   onInputPhone(e) {
-    this.setData({ inputPhone: e.detail.value });
+    const clean = String((e && e.detail && e.detail.value) || '').replace(/\D/g, '').slice(0, 11);
+    this.setData({ inputPhone: clean });
   },
 
   onInputRelation(e) {
@@ -92,14 +93,20 @@ Page({
     if (!accountKey) {
       return wx.showToast({ title: '请先登录体验账户', icon: 'none' });
     }
-    const { inputName, inputPhone, inputRelation } = this.data;
-    if (!inputName || !inputPhone) {
-      wx.showToast({ title: '姓名和电话必填', icon: 'none' });
+    const name = String(this.data.inputName || '').trim();
+    const phone = String(this.data.inputPhone || '').trim();
+    const relation = String(this.data.inputRelation || '').trim();
+    if (!name || !phone) {
+      wx.showToast({ title: '姓名和手机号码必填', icon: 'none' });
+      return;
+    }
+    if (!/^1\d{10}$/.test(phone)) {
+      wx.showToast({ title: '请输入正确的11位手机号码', icon: 'none' });
       return;
     }
     try {
       const wxPlatform = typeof wx !== 'undefined' ? wx : null;
-      addEmergencyContact({ name: inputName, phone: inputPhone, relation: inputRelation }, wxPlatform, accountKey);
+      addEmergencyContact({ name, phone, relation }, wxPlatform, accountKey);
       this.closeAddModal();
       this.refreshData();
       wx.showToast({ title: '联系人已保存', icon: 'success' });

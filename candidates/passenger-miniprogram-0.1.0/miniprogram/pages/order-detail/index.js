@@ -40,7 +40,9 @@ const page = base({
     mapLat: 30.697,
     mapLng: 111.286,
     showSafetyModal: false,
-    showDriverCardModal: false
+    showDriverCardModal: false,
+    consentModalDismissed: false,
+    quickEvalTags: ['驾驶平稳', '车内整洁', '服务热情', '路线熟悉']
   },
 
   onLoad(q) {
@@ -97,12 +99,23 @@ const page = base({
       label: { content: p.name }
     }));
 
+    let consentModalDismissed = this.data.consentModalDismissed;
+    if (o.distanceConsent?.active) {
+      if (o.distanceConsent.id !== this._lastConsentId) {
+        this._lastConsentId = o.distanceConsent.id;
+        consentModalDismissed = false;
+      }
+    } else {
+      consentModalDismissed = false;
+    }
+
     this.setData({
       order: o,
       stepActive: calculateStep(o.stage),
       markers,
       mapLat: markers[0] ? markers[0].latitude : 30.697,
-      mapLng: markers[0] ? markers[0].longitude : 111.286
+      mapLng: markers[0] ? markers[0].longitude : 111.286,
+      consentModalDismissed
     });
     if (o.distanceConsent?.active && o.distanceConsent.id !== this._scrolledConsent) {
       this._scrolledConsent = o.distanceConsent.id;
@@ -117,6 +130,23 @@ const page = base({
         wx.showModal({ title: stageAlert.title, content: stageAlert.message, showCancel: false });
       }
     }
+  },
+
+  dismissConsentModal() {
+    this.setData({ consentModalDismissed: true });
+  },
+
+  reopenConsentModal() {
+    this.setData({ consentModalDismissed: false });
+  },
+
+  toggleEvalTag(e) {
+    const tag = e.currentTarget.dataset.tag;
+    if (!tag) return;
+    const current = String(this.data.review || '').trim();
+    const parts = current ? current.split(/[，,]\s*/).filter(Boolean) : [];
+    const next = parts.includes(tag) ? parts.filter(item => item !== tag) : parts.concat([tag]);
+    this.setData({ review: next.join('，') });
   },
 
   openSafetyPanel() {
@@ -276,7 +306,16 @@ const page = base({
   },
 
   async remark() {
-    await this.act('order.remark', { id: this.data.id, remark: this.data.remark });
+    const text = String(this.data.remark || '').trim();
+    if (!text) {
+      if (typeof wx !== 'undefined' && wx.showToast) wx.showToast({ title: '请输入备注内容', icon: 'none' });
+      return;
+    }
+    const res = await this.act('order.remark', { id: this.data.id, remark: text });
+    if (res) {
+      this.setData({ remark: '' });
+      if (typeof wx !== 'undefined' && wx.showToast) wx.showToast({ title: '备注已更新', icon: 'success' });
+    }
   },
 
   async destination() {
@@ -316,11 +355,20 @@ const page = base({
   },
 
   async complain() {
-    await this.act('order.complaint', {
+    const content = String(this.data.complaint || '').trim();
+    if (!content) {
+      if (typeof wx !== 'undefined' && wx.showToast) wx.showToast({ title: '请填写投诉说明', icon: 'none' });
+      return;
+    }
+    const res = await this.act('order.complaint', {
       id: this.data.id,
       reason: '行程服务问题',
-      content: this.data.complaint
+      content
     });
+    if (res) {
+      this.setData({ complaint: '' });
+      if (typeof wx !== 'undefined' && wx.showToast) wx.showToast({ title: '投诉已提交，可在投诉记录查看', icon: 'none' });
+    }
   },
 
   async attach(e) {

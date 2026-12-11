@@ -115,11 +115,17 @@
       <view class="field-tip">预约时间需在未来15分钟至30天内。</view>
     </view>
 
-    <view class="shortcut-row booking-actions">
-      <picker range="{{riderOptions}}" range-key="name" bindchange="chooseRider">
-        <view class="booking-shortcut">{{riderId ? riderLabel + '乘车' : '本人乘车'}} ›</view>
+    <view class="booking-actions">
+      <picker class="booking-action-picker" range="{{riderOptions}}" range-key="name" bindchange="chooseRider">
+        <view class="booking-action-btn">
+          <text class="booking-action-text">{{riderId ? riderLabel + '乘车' : '本人乘车'}}</text>
+          <text class="booking-action-arrow">›</text>
+        </view>
       </picker>
-      <view class="booking-shortcut" bindtap="editRemark">{{remark ? '编辑备注' : '添加备注'}} ›</view>
+      <view class="booking-action-btn" bindtap="editRemark">
+        <text class="booking-action-text">{{remark ? '编辑备注' : '添加备注'}}</text>
+        <text class="booking-action-arrow">›</text>
+      </view>
     </view>
 
     <!-- 底部确认呼叫按钮 -->
@@ -130,13 +136,18 @@
   </view>
 </view>
 
-<view wx:if="{{editingRemark}}" class="remark-overlay">
-  <view class="remark-dialog">
-    <view class="field-title">添加用车备注</view>
-    <textarea maxlength="200" placeholder="例如有大件行李或指定上车位置" value="{{draftRemark}}" data-field="draftRemark" bindinput="input" />
-    <view class="shortcut-row">
-      <button size="mini" bindtap="closeRemark">取消</button>
-      <button size="mini" class="primary" bindtap="saveRemark">保存</button>
+<view wx:if="{{editingRemark}}" class="uni-modal-mask">
+  <view class="uni-modal-card">
+    <view class="uni-modal-header">
+      <view class="uni-modal-title">添加用车备注</view>
+      <view class="uni-modal-badge">选填</view>
+    </view>
+    <view class="uni-modal-body">
+      <textarea maxlength="200" placeholder="例如有大件行李或指定上车位置" value="{{draftRemark}}" data-field="draftRemark" bindinput="input" />
+    </view>
+    <view class="uni-modal-footer">
+      <button class="uni-btn-cancel" bindtap="closeRemark">取消</button>
+      <button class="uni-btn-primary" bindtap="saveRemark">保存备注</button>
     </view>
   </view>
 </view>

@@ -7,3 +7,4 @@
 .trip-marker.start { background:#08766c; }
 .trip-marker.end { background:#a95311; }
 .trip-fare { font-size:32rpx;font-weight:700;color:#075c52; }
+.orders-login-btn { margin-top: 24rpx; width: 320rpx; }
