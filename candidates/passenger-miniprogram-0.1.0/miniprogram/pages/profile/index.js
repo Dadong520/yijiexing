@@ -7,6 +7,7 @@ Page(base({
     showPointsModal: false,
     showRulesModal: false,
     inviteCode: '演示未启用',
+    complaintCount: 0,
     pointsData: {
       totalPoints: 0,
       availablePoints: 0,
@@ -16,7 +17,10 @@ Page(base({
     }
   },
 
-  syncState() {
+  syncState(state) {
+    const orders = (state && state.orders) || [];
+    const complaintCount = orders.reduce((n, o) => n + ((o && o.complaints && o.complaints.length) || 0), 0);
+    this.setData({ complaintCount });
     this.refreshPoints();
   },
 

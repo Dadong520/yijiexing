@@ -8,19 +8,22 @@
 <view class="profile-container">
   <!-- 顶部个人卡片 -->
   <view class="user-card">
-    <view class="profile-car" aria-hidden="true">🚘</view>
+    <image class="profile-car-img" src="/assets/icons/car-watermark.png" mode="aspectFit" />
+    <view class="avatar-circle">
+      <image class="avatar-img" src="/assets/icons/avatar.png" mode="aspectFit" />
+    </view>
     <view class="user-meta">
       <view class="name-row">
         <text class="user-name">{{state.passenger.name || '宜捷行乘客'}}</text>
-
+        <text wx:if="{{state.passenger.cityName}}" class="user-city-pill">{{state.passenger.cityName}}</text>
       </view>
       <text class="user-phone">{{state.passenger.mobile || '登录后体验完整出行服务'}}</text>
     </view>
     <button wx:if="{{!authenticated}}" class="login-pill" bindtap="login">登录体验</button>
   </view>
 
-  <!-- 营销积分与拉新数据看板（前端演示·待服务端接入统一账务） -->
-  <view class="points-notice-bar" style="font-size: 20rpx; color: #647774; text-align: center; margin-bottom: 8rpx;">
+  <!-- 营销积分与拉新数据看板 -->
+  <view class="points-notice-bar">
     营销拉新积分（前端体验预览 · 待服务端统一账务接入）
   </view>
   <view class="points-stats-card">
@@ -40,22 +43,30 @@
     </view>
   </view>
 
-  <!-- 核心功能金刚区（4宫格） -->
+  <!-- 核心功能金刚区（统一风格图标） -->
   <view class="quick-grid">
     <view class="grid-item" bindtap="goOrders">
-      <view class="grid-icon">📋</view>
+      <view class="grid-icon-wrap">
+        <image class="grid-icon-img" src="/assets/icons/orders.png" mode="aspectFit" />
+      </view>
       <text class="grid-label">我的行程</text>
     </view>
     <view class="grid-item" bindtap="goCoupons">
-      <view class="grid-icon">🎟️</view>
+      <view class="grid-icon-wrap">
+        <image class="grid-icon-img" src="/assets/icons/coupon.png" mode="aspectFit" />
+      </view>
       <text class="grid-label">优惠券</text>
     </view>
     <view class="grid-item" bindtap="goSafety">
-      <view class="grid-icon">🛡️</view>
+      <view class="grid-icon-wrap">
+        <image class="grid-icon-img" src="/assets/icons/shield.png" mode="aspectFit" />
+      </view>
       <text class="grid-label">安全中心</text>
     </view>
     <view class="grid-item" bindtap="go" data-url="/pages/settings/index?section=invoices">
-      <view class="grid-icon">🧾</view>
+      <view class="grid-icon-wrap">
+        <image class="grid-icon-img" src="/assets/icons/invoice.png" mode="aspectFit" />
+      </view>
       <text class="grid-label">{{state.passengerFeatureSwitches.invoice===false ? '历史发票记录' : '发票中心'}}</text>
     </view>
   </view>
@@ -65,21 +76,39 @@
     <view class="menu-header">出行便民设置</view>
     <view class="menu-row" bindtap="go" data-url="/pages/settings/index?section=riders">
       <view class="menu-left">
-        <text class="menu-icon">👥</text>
+        <view class="menu-icon-wrap">
+          <image class="menu-icon-img" src="/assets/icons/riders.png" mode="aspectFit" />
+        </view>
         <text class="menu-title">乘车人管理</text>
       </view>
       <text class="menu-arrow">›</text>
     </view>
     <view class="menu-row" bindtap="go" data-url="/pages/places/index">
       <view class="menu-left">
-        <text class="menu-icon">📍</text>
+        <view class="menu-icon-wrap">
+          <image class="menu-icon-img" src="/assets/icons/address.png" mode="aspectFit" />
+        </view>
         <text class="menu-title">常用地址（家/公司）</text>
       </view>
       <text class="menu-arrow">›</text>
     </view>
+    <view class="menu-row" bindtap="go" data-url="/pages/settings/index?section=complaints">
+      <view class="menu-left">
+        <view class="menu-icon-wrap">
+          <image class="menu-icon-img" src="/assets/icons/complaint.png" mode="aspectFit" />
+        </view>
+        <text class="menu-title">我的投诉记录</text>
+      </view>
+      <view class="menu-right-badge">
+        <text wx:if="{{complaintCount > 0}}" class="count-tag">{{complaintCount}} 条</text>
+        <text class="menu-arrow">›</text>
+      </view>
+    </view>
     <view class="menu-row" bindtap="onOpenInvite">
       <view class="menu-left">
-        <text class="menu-icon">🎁</text>
+        <view class="menu-icon-wrap">
+          <image class="menu-icon-img" src="/assets/icons/gift.png" mode="aspectFit" />
+        </view>
         <text class="menu-title">邀请功能演示</text>
       </view>
       <view class="menu-right-badge">
@@ -89,7 +118,9 @@
     </view>
     <view class="menu-row" bindtap="go" data-url="/pages/settings/index?section=blocked">
       <view class="menu-left">
-        <text class="menu-icon">🚫</text>
+        <view class="menu-icon-wrap">
+          <image class="menu-icon-img" src="/assets/icons/block.png" mode="aspectFit" />
+        </view>
         <text class="menu-title">屏蔽司机名单</text>
       </view>
       <text class="menu-arrow">›</text>
@@ -101,28 +132,36 @@
     <view class="menu-header">系统与客服</view>
     <view class="menu-row" bindtap="go" data-url="/pages/settings/index?section=profile">
       <view class="menu-left">
-        <text class="menu-icon">⚙️</text>
+        <view class="menu-icon-wrap">
+          <image class="menu-icon-img" src="/assets/icons/profile-edit.png" mode="aspectFit" />
+        </view>
         <text class="menu-title">个人资料与城市作用域</text>
       </view>
       <text class="menu-arrow">›</text>
     </view>
     <view class="menu-row" bindtap="go" data-url="/pages/settings/index?section=feedback">
       <view class="menu-left">
-        <text class="menu-icon">💬</text>
+        <view class="menu-icon-wrap">
+          <image class="menu-icon-img" src="/assets/icons/feedback.png" mode="aspectFit" />
+        </view>
         <text class="menu-title">意见反馈与平台回复</text>
       </view>
       <text class="menu-arrow">›</text>
     </view>
     <view class="menu-row" bindtap="go" data-url="/pages/settings/index?section=support">
       <view class="menu-left">
-        <text class="menu-icon">📞</text>
+        <view class="menu-icon-wrap">
+          <image class="menu-icon-img" src="/assets/icons/support.png" mode="aspectFit" />
+        </view>
         <text class="menu-title">客服电话与服务能力</text>
       </view>
       <text class="menu-arrow">›</text>
     </view>
     <view class="menu-row" bindtap="go" data-url="/pages/login/index">
       <view class="menu-left">
-        <text class="menu-icon">🔌</text>
+        <view class="menu-icon-wrap">
+          <image class="menu-icon-img" src="/assets/icons/settings.png" mode="aspectFit" />
+        </view>
         <text class="menu-title">体验连接环境配置</text>
       </view>
       <text class="menu-arrow">›</text>
@@ -133,40 +172,46 @@
 </view>
 
 <!-- 邀请好友与拉新海报弹窗 -->
-<view wx:if="{{showInviteModal}}" class="invite-modal-mask">
-  <view class="invite-card">
-    <view class="invite-banner">
-      <view class="invite-title">邀请好友 · 共享好礼</view>
-      <view class="invite-sub">邀请功能演示，暂未接入服务端奖励，不发放乘车券或积分</view>
+<view wx:if="{{showInviteModal}}" class="uni-modal-mask">
+  <view class="uni-modal-card">
+    <view class="uni-modal-header">
+      <view class="uni-modal-title">邀请好友 · 共享好礼</view>
+      <view class="uni-modal-badge">演示功能</view>
     </view>
     <view class="invite-body">
-      <!-- 模拟拉新二维码海报 -->
       <view class="qr-box">
         <view class="qr-mock">
-          <text class="qr-icon">📱</text>
+          <image class="qr-icon-img" src="/assets/icons/gift.png" mode="aspectFit" />
           <text class="qr-text">扫码领券出行</text>
         </view>
         <view class="qr-rule-link" bindtap="onOpenRules">查看活动阶梯规则 ›</view>
       </view>
-
       <view class="code-box">
         <text class="code-label">您的专属邀请码</text>
         <text class="code-value">{{inviteCode}}</text>
       </view>
-      <button class="btn-copy" bindtap="onCopyInviteCode">复制专属邀请语与链接</button>
-      <button class="btn-close-invite" bindtap="onCloseInvite">关闭</button>
+      <view class="invite-sub-note">邀请功能演示，暂未接入服务端奖励，不发放乘车券或积分</view>
+    </view>
+    <view class="uni-modal-footer-stack">
+      <button class="uni-btn-primary" bindtap="onCopyInviteCode">复制专属邀请语与链接</button>
+      <button class="uni-btn-cancel" bindtap="onCloseInvite">关闭</button>
     </view>
   </view>
 </view>
 
 <!-- 积分明细弹窗 -->
-<view wx:if="{{showPointsModal}}" class="invite-modal-mask">
-  <view class="invite-card points-modal-card">
-    <view class="invite-banner points-banner">
-      <view class="invite-title">我的积分明细</view>
-      <view class="invite-sub">可用积分：{{pointsData.availablePoints}} | 累积获得：{{pointsData.totalPoints}}</view>
+<view wx:if="{{showPointsModal}}" class="uni-modal-mask">
+  <view class="uni-modal-card">
+    <view class="uni-modal-header warm">
+      <view class="uni-modal-title">我的积分明细</view>
+      <view class="uni-modal-badge">可用 {{pointsData.availablePoints}}</view>
     </view>
     <scroll-view scroll-y class="points-list-scroll">
+      <view wx:if="{{!pointsData.history.length}}" class="empty-state-box empty-compact">
+        <image class="empty-illustration" src="/assets/empty/empty-list.png" mode="aspectFit" />
+        <view class="empty-state-title">暂无积分变动记录</view>
+        <view class="empty-state-sub">累计获得 {{pointsData.totalPoints || 0}} 积分</view>
+      </view>
       <view wx:for="{{pointsData.history}}" wx:key="id" class="points-item">
         <view class="points-item-left">
           <view class="points-item-title">{{item.typeName}}</view>
@@ -176,18 +221,20 @@
         <view class="points-item-val {{item.points.indexOf('+') === 0 ? 'pos' : ''}}">{{item.points}}</view>
       </view>
     </scroll-view>
-    <button class="btn-close-invite" bindtap="onClosePoints">返回</button>
+    <view class="uni-modal-footer">
+      <button class="uni-btn-cancel" bindtap="onClosePoints">返回</button>
+    </view>
   </view>
 </view>
 
 <!-- 拉新阶梯规则弹窗 -->
-<view wx:if="{{showRulesModal}}" class="invite-modal-mask">
-  <view class="invite-card">
-    <view class="invite-banner">
-      <view class="invite-title">拉新奖励活动规则</view>
-      <view class="invite-sub">宜捷行营销拉新官方规则说明</view>
+<view wx:if="{{showRulesModal}}" class="uni-modal-mask">
+  <view class="uni-modal-card">
+    <view class="uni-modal-header">
+      <view class="uni-modal-title">拉新奖励活动规则</view>
+      <view class="uni-modal-badge">说明</view>
     </view>
-    <view class="rules-body">
+    <view class="uni-modal-body">
       <view class="rule-tip">活动期间，每邀请一位新用户注册并在平台完成首次行程，邀请人与被邀请人均可享受丰厚奖励：</view>
       <view wx:for="{{pointsData.tierRules}}" wx:key="step" class="rule-tier-row">
         <view class="rule-step-badge">第{{item.step}}阶梯</view>
@@ -196,7 +243,9 @@
           <view class="rule-step-reward">奖励：{{item.reward}}</view>
         </view>
       </view>
-      <button class="btn-close-invite" bindtap="onCloseRules">我知道了</button>
+    </view>
+    <view class="uni-modal-footer">
+      <button class="uni-btn-primary" bindtap="onCloseRules">我知道了</button>
     </view>
   </view>
 </view>

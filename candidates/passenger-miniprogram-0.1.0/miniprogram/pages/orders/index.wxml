@@ -5,14 +5,23 @@
     {{item.actionText}} · {{item.statusText}}
     <button size="mini" data-id="{{item.requestId}}" bindtap="retry">原请求重试</button>
   </view>
-  <button wx:if="{{!authenticated}}" bindtap="login">登录查看行程</button>
+  <view wx:if="{{!authenticated}}" class="empty-state-box">
+    <image class="empty-illustration" src="/assets/empty/empty-orders.png" mode="aspectFit" />
+    <view class="empty-state-title">登录后查看行程记录</view>
+    <view class="empty-state-sub">使用体验手机号登录后可同步历史订单与实时行程</view>
+    <button class="primary orders-login-btn" bindtap="login">登录查看行程</button>
+  </view>
   <view wx:else>
     <view class="filter-tabs">
       <view wx:for="{{filterTabs}}" wx:key="id" class="filter {{filter === item.id ? 'selected' : ''}}" data-filter="{{item.id}}" bindtap="selectFilter">
         {{item.label}} <text class="filter-count">{{item.count}}</text>
       </view>
     </view>
-    <view wx:if="{{!visibleOrders.length}}" class="empty">当前分类暂无行程</view>
+    <view wx:if="{{!visibleOrders.length}}" class="empty-state-box">
+      <image class="empty-illustration" src="/assets/empty/empty-orders.png" mode="aspectFit" />
+      <view class="empty-state-title">当前分类暂无行程</view>
+      <view class="empty-state-sub">切换上方状态标签，或前往首页发起新的模拟叫车</view>
+    </view>
     <view wx:for="{{visibleOrders}}" wx:key="id" class="card trip-card" data-id="{{item.id}}" bindtap="open">
       <view class="row"><text class="subtitle">{{item.kindText}}</text><text class="badge">{{item.stageText}}</text></view>
       <view class="trip-point"><text class="trip-marker start">起</text><text>{{item.origin}}</text></view>
