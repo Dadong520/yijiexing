@@ -12,7 +12,7 @@ function buildFareBreakdown(order) {
   if (order.destinationPending || fareSource === 'ADMIN_SIMULATED_ADJUSTMENT') return [];
   const serviceFee = order.serviceFee || 0;
   const coupon = order.couponAmount || 0;
-  const hasDriverQuote = kind === 'BID' && stage !== 'AVAILABLE' && Number.isSafeInteger(order.tripFare);
+  const hasDriverQuote = kind === 'BID' && stage !== 'AVAILABLE' && (order.driverId || order.driver?.id) && Number.isSafeInteger(order.tripFare);
   const base = hasDriverQuote ? order.tripFare : detail?.startPrice;
   const distance = hasDriverQuote ? 0 : detail?.distanceFee;
   const wait = hasDriverQuote ? 0 : detail?.waitFee ?? 0;

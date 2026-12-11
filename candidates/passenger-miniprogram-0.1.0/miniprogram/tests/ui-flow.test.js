@@ -163,8 +163,10 @@ test('order-detail opens consent modal per consent ID and shared.decorate format
   assert.equal(decorated.fareBreakdown[2].sub, '217 分钟');
   assert.equal(shared.decorate({ ...decorated, fare: 3200, fareSource: 'ADMIN_SIMULATED_ADJUSTMENT' }).fareBreakdown.length, 0);
   assert.equal(shared.decorate({ ...decorated, fare: 3200 }).fareBreakdown.length, 0);
-  const bid = shared.decorate({ ...decorated, kind: 'BID', fare: 3500, tripFare: 3000, serviceFee: 500 });
+  const bid = shared.decorate({ ...decorated, kind: 'BID', driverId: 'DRIVER1', fare: 3500, tripFare: 3000, serviceFee: 500 });
   assert.equal(bid.fareBreakdown.map(row => row.label).join(','), '司机报价,区域服务费');
+  const cancelledBeforeSelection = shared.decorate({ ...decorated, kind: 'BID', stage: 'CANCELLED', tripFare: 13730 });
+  assert.equal(cancelledBeforeSelection.fareBreakdown[0].label, '起步费');
 
   const future = new Date(Date.now() + 120000).toISOString();
   const { page } = load('order-detail');
