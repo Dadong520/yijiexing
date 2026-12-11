@@ -7,7 +7,33 @@ const extras=require('../lib/extras');
 const points=require('../lib/points');
 const operations=require('../lib/operations');
 
-function buildFareBreakdown(o){const fd=o&&o.fareDetail;if(!fd||typeof fd!=='object')return [];const rows=[];if(Number.isSafeInteger(fd.startPrice)&&fd.startPrice>=0)rows.push({label:'起步费',sub:'',value:'¥'+present.money(fd.startPrice)});if(Number.isSafeInteger(fd.distanceFee)&&fd.distanceFee>=0){const km=Number.isFinite(fd.meters)?((fd.meters/1000).toFixed(1)+' km'):'';const tags=[km,fd.returnApplied?'含回空费':'',fd.night?'含夜间费':''].filter(Boolean).join(' · ');rows.push({label:'里程费',sub:tags,value:'¥'+present.money(fd.distanceFee)});}if((Number.isSafeInteger(fd.waitFee)&&fd.waitFee>0)||(Number.isInteger(fd.waitMinutes)&&fd.waitMinutes>0))rows.push({label:'等候/低速费',sub:(fd.waitMinutes||0)+' 分钟',value:'¥'+present.money(Number.isSafeInteger(fd.waitFee)&&fd.waitFee>=0?fd.waitFee:0)});if(Number.isSafeInteger(o.serviceFee)&&o.serviceFee>0)rows.push({label:'区域服务费',sub:'',value:'¥'+present.money(o.serviceFee)});if(Number.isSafeInteger(o.couponAmount)&&o.couponAmount>0)rows.push({label:'优惠券抵扣',sub:o.couponLabel||'',value:'-¥'+present.money(o.couponAmount)});return rows;}
+function buildFareBreakdown(order) {
+  const { fare, fareDetail: detail, fareSource, kind, stage } = order;
+  if (order.destinationPending || fareSource === 'ADMIN_SIMULATED_ADJUSTMENT') return [];
+  const serviceFee = order.serviceFee || 0;
+  const coupon = order.couponAmount || 0;
+  const hasDriverQuote = kind === 'BID' && stage !== 'AVAILABLE' && Number.isSafeInteger(order.tripFare);
+  const base = hasDriverQuote ? order.tripFare : detail?.startPrice;
+  const distance = hasDriverQuote ? 0 : detail?.distanceFee;
+  const wait = hasDriverQuote ? 0 : detail?.waitFee ?? 0;
+  if (![base, distance, wait, serviceFee, coupon].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      base + distance + wait + serviceFee - coupon !== fare) return [];
+  const rows = [];
+  const add = (label, amount, sub = '') => rows.push({
+    label, sub, value: (amount < 0 ? '-¥' : '¥') + present.money(Math.abs(amount))
+  });
+  if (hasDriverQuote) {
+    add('司机报价', base);
+  } else {
+    add('起步费', base);
+    const km = Number.isFinite(detail.meters) ? (detail.meters / 1000).toFixed(1) + ' km' : '';
+    add('里程费', distance, [km, detail.returnApplied ? '含回空费' : '', detail.night ? '含夜间费' : ''].filter(Boolean).join(' · '));
+    if (wait > 0) add('等候/低速费', wait, (detail.waitMinutes || 0) + ' 分钟');
+  }
+  if (serviceFee > 0) add('区域服务费', serviceFee);
+  if (coupon > 0) add('优惠券抵扣', -coupon, order.couponLabel || '');
+  return rows;
+}
 function decorate(o){return Object.assign({},o,{stageText:present.stageLabel(o.stage),fareText:o.destinationPending?'费用待定':'¥'+present.money(o.fare||0),shortId:o.id&&o.id.slice(-8),kindText:present.kindLabel(o.kind),paymentStatusText:present.paymentStatusLabel(o.paymentStatus),fareSourceText:present.fareSourceLabel(o.fareSource),fareBreakdown:buildFareBreakdown(o),negotiationStatusText:present.negotiationStatusLabel(o.negotiationStatus),createdAtText:present.shortTime(o.createdAt),updatedAtText:present.shortTime(o.updatedAt),expiresAtText:present.shortTime(o.expiresAt),scheduledAtText:present.shortTime(o.scheduledAt),driver:o.driver?Object.assign({},o.driver,{location:o.driver.location?Object.assign({},o.driver.location,{receivedAtText:present.shortTime(o.driver.location.receivedAt)}):null}):null,events:(o.events||[]).map(e=>Object.assign({},e,{typeText:present.eventLabel(e.type),atText:present.shortTime(e.at)})),complaints:(o.complaints||[]).map(c=>Object.assign({},c,{statusText:present.complaintStatusLabel(c.status),createdAtText:present.shortTime(c.createdAt)}))});}
 function displayState(raw){const state=Object.assign({},raw);state.feedback=(raw.feedback||[]).map(f=>Object.assign({},f,{statusText:present.complaintStatusLabel(f.status),createdAtText:present.shortTime(f.createdAt)}));state.passengerFeatureSwitches=operations.features(raw);state.company=operations.companyView(raw.operations&&raw.operations.company);state.invoices=(raw.invoices||[]).map(i=>Object.assign({},i,{statusText:i.status==='SIMULATED_ISSUED'?'模拟回执已生成':'回执状态待刷新',createdAtText:present.shortTime(i.createdAt)}));if(raw.support)state.support=Object.assign({},raw.support,{capabilities:(raw.support.capabilities||[]).map(c=>Object.assign({},c,{statusText:['AVAILABLE','SIMULATED','UNCONFIGURED','PARTIAL'].includes(c.status)?({AVAILABLE:'已提供',SIMULATED:'仅模拟体验',UNCONFIGURED:'尚未配置',PARTIAL:'部分能力可用'})[c.status]:'服务能力待确认'}))});return state;}
 function getAccountOwner(){const snap=store.snapshot();if(!snap||!snap.authenticated)return null;if(snap.data&&snap.data.passenger&&snap.data.passenger.id)return snap.data.passenger.id;if(snap.data&&snap.data.passengerId)return snap.data.passengerId;return null;}

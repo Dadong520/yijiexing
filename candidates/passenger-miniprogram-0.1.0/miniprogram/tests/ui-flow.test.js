@@ -26,7 +26,7 @@ test('a refreshed regional closure removes new kinds and refuses direct new-call
   state.operations.passengerFeatures.features.reservation=true;page.syncState(state);assert.equal(page.data.kind,'RESERVED');
 });
 test('invoice page follows the order flag after switching region and refuses a disabled order handler',async()=>{
-  const state={passenger:{city:'B'},operations:{passengerFeatures:{features:{invoice:false}}},orders:[{id:'A-DONE',city:'A',stage:'DONE',paid:true,invoiceApplicationEnabled:true}],invoices:[]};
+  const state={passenger:{city:'B'},operations:{passengerFeatures:{features:{invoice:false}}},orders:[{id:'A-DONE',city:'A',stage:'DONE',paid:true,invoiceApplicationEnabled:true}],invoices:[],invoiceTitles:[{id:'TITLE',title:'测试抬头'}]};
   const {page,errors}=load('settings',{store:{snapshot:()=>({data:state})}});page.data.state=state;page.data.titleId='TITLE';page.syncState(state);
   assert.equal(page.data.eligibleOrders.length,1);
   let count=0;page.act=async(name,payload)=>{count++;assert.equal(name,'invoice.apply');assert.equal(payload.orderId,'A-DONE');};
@@ -123,7 +123,7 @@ test('settings aggregates sorted complaint records, supports one-tap title selec
   assert.equal(page.data.complaintRecords.length, 2);
   assert.equal(page.data.complaintRecords[0].id, 'PC-2');
   assert.equal(page.data.complaintRecords[0].reply, '已核查调价');
-  assert.equal(page.data.titleId, 'T1');
+  assert.equal(page.data.titleId, '');
 
   page.selectTitleChip({ currentTarget: { dataset: { id: 'T2' } } });
   assert.equal(page.data.titleId, 'T2');
@@ -161,6 +161,10 @@ test('order-detail opens consent modal per consent ID and shared.decorate format
   assert.match(decorated.fareBreakdown[1].sub, /含回空费/);
   assert.equal(decorated.fareBreakdown[2].value, '¥108.50');
   assert.equal(decorated.fareBreakdown[2].sub, '217 分钟');
+  assert.equal(shared.decorate({ ...decorated, fare: 3200, fareSource: 'ADMIN_SIMULATED_ADJUSTMENT' }).fareBreakdown.length, 0);
+  assert.equal(shared.decorate({ ...decorated, fare: 3200 }).fareBreakdown.length, 0);
+  const bid = shared.decorate({ ...decorated, kind: 'BID', fare: 3500, tripFare: 3000, serviceFee: 500 });
+  assert.equal(bid.fareBreakdown.map(row => row.label).join(','), '司机报价,区域服务费');
 
   const future = new Date(Date.now() + 120000).toISOString();
   const { page } = load('order-detail');

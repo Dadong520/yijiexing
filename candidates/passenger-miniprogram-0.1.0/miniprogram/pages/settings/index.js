@@ -33,19 +33,9 @@ Page(base({
       .map(o => decorate(o));
 
     const titles = (s && s.invoiceTitles) || [];
-    let titleId = this.data.titleId;
-    let titleLabel = this.data.titleLabel;
-    if (titles.length > 0) {
-      const matched = titleId ? titles.find(t => t.id === titleId) : null;
-      if (matched) {
-        titleLabel = matched.title;
-      } else {
-        titleId = titles[0].id;
-        titleLabel = titles[0].title;
-      }
-    } else if (!titleId) {
-      titleLabel = '请先添加抬头';
-    }
+    const selectedTitle = titles.find(t => t.id === this.data.titleId);
+    const titleId = selectedTitle?.id || '';
+    const titleLabel = selectedTitle?.title || (titles.length ? '请选择抬头' : '请先添加抬头');
 
     const complaintRecords = [];
     for (const raw of orders) {
@@ -193,10 +183,15 @@ Page(base({
       return error(new Error('此订单服务地区已关闭新的模拟开票申请'));
     }
     if (!order) return error(new Error('订单尚未同步，请刷新后重试'));
-    if (!this.data.titleId) return error(new Error('请先选择发票抬头'));
-    if (await modal('申请模拟开票回执', '仅生成体验回执，不是税务发票，不能报销，也不会实际发送邮件。')) {
-      await this.act('invoice.apply', { orderId: id, titleId: this.data.titleId });
+    const title = (state.invoiceTitles || []).find(t => t.id === this.data.titleId);
+    if (!title) return error(new Error('请先选择发票抬头'));
+    if (!await modal('申请模拟开票回执', '抬头：' + title.title + '。仅生成体验回执，不能报销，也不会实际发送邮件。')) return;
+    const latestState = this.data.state || (store.snapshot().data || {});
+    const current = (latestState.invoiceTitles || []).find(t => t.id === title.id);
+    if (!current || ['title', 'type', 'taxNumber', 'email'].some(key => current[key] !== title[key])) {
+      return error(new Error('发票抬头已变化，请重新选择'));
     }
+    await this.act('invoice.apply', { orderId: id, titleId: title.id });
   },
 
   async selectCompany(e) {

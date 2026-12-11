@@ -160,7 +160,7 @@
           </view>
         </block>
         <view wx:else class="breakdown-row">
-          <text class="name">标准行程车费</text>
+          <text class="name">{{order.destinationPending ? '行程费用' : '当前订单费用'}}</text>
           <text class="val">{{order.fareText}}</text>
         </view>
       </view>
