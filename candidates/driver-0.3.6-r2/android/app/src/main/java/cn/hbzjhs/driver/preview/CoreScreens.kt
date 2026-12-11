@@ -1029,7 +1029,8 @@ fun ConnectedTrip(
     val context = LocalContext.current
     val tripBusy by store.loading.collectAsState()
     val hasPendingWaypoints = order.stage == Stage.TRIP && order.pendingWaypoints.isNotEmpty()
-    val distancePending = driverHasPendingDistanceConsent(order.id, order.stage.name, store)
+    val consentState = driverDistanceConsentState(order.id, order.stage.name, store)
+    val distancePending = consentState == DistanceConsentUiState.PENDING
     var verify by remember(order.id) { mutableStateOf(false) }
     var tail by rememberSaveable(order.id) { mutableStateOf("") }
     var verifyError by remember(order.id) { mutableStateOf<String?>(null) }
@@ -1045,17 +1046,38 @@ fun ConnectedTrip(
             Stage.DONE -> "行程已完成"
             else -> order.stage.title
         }
-    val action =
-        if (distancePending) "等待乘客同意" else when (order.stage) {
-            Stage.RESERVED -> "出发接驾"
-            Stage.PICKUP -> "到达上车点"
-            Stage.ARRIVED -> if (order.destinationPending) "等待乘客补充目的地" else "接到乘客，开始行程"
-            Stage.TRIP -> if (hasPendingWaypoints) "请先确认途经点" else "到达目的地"
-            Stage.WAIT_PAY -> "返回听单"
+    val action = driverTripPrimaryActionLabel(order.stage, order.destinationPending, hasPendingWaypoints, consentState)
+    val triggerPrimaryAction: () -> Unit = {
+        when (order.stage) {
+            Stage.ARRIVED -> {
+                if (order.destinationPending) {
+                    onMessage("请乘客在乘客 App 补充目的地，核对体验报价后再开始行程")
+                    store.refresh()
+                } else {
+                    verify = true
+                    tail = ""
+                    verifyError = null
+                }
+            }
+            Stage.RESERVED,
+            Stage.PICKUP,
+            Stage.TRIP -> {
+                val current = store.state.value.orders.find { it.id == order.id }
+                if (current?.mayAdvanceFrom(order.stage) == true) {
+                    store.perform("order.advance", JSONObject().put("id", order.id).put("expectedStage", order.stage.name)) {
+                        navigateForNewLeg(context, store, order.id, order.stage, onNavigate)
+                    }
+                } else {
+                    onMessage("订单状态已更新，请刷新后再操作")
+                    store.refresh()
+                }
+            }
+            Stage.WAIT_PAY -> onHome()
             Stage.PREPAY,
-            Stage.BID_SENT -> "刷新订单状态"
-            else -> "返回听单"
+            Stage.BID_SENT -> store.refresh()
+            else -> onHome()
         }
+    }
     // Stages with a route show it as a full map behind a draggable sheet; other stages keep the list.
     val showMap = order.stage in setOf(Stage.RESERVED, Stage.PICKUP, Stage.ARRIVED, Stage.TRIP)
     val showContactFab = PassengerContactRules.eligible(order) && !order.isPrivateExample
@@ -1197,7 +1219,7 @@ fun ConnectedTrip(
                         }
                 }
             }
-            item { DriverTripDistanceCard(order.id, order.stage.name, store, onRelocate = { navigate("relocate") }) }
+            item { DriverTripDistanceCard(order.id, order.stage.name, store, onRelocate = { navigate("relocate") }, onReRequest = triggerPrimaryAction) }
             // The summary's RouteStops already lists every stop; the separate card only carries the
             // TRIP-stage arrival confirmations, so the same route is not shown twice elsewhere.
             if (order.stage == Stage.TRIP && order.waypoints.isNotEmpty()) item { TripWaypoints(order, store, onMessage) }
@@ -1283,37 +1305,7 @@ fun ConnectedTrip(
                         action,
                         modifier = Modifier.weight(1f),
                         enabled = !tripBusy && !hasPendingWaypoints && !distancePending,
-                        onClick = {
-                            when (order.stage) {
-                                Stage.ARRIVED -> {
-                                    if (order.destinationPending) {
-                                        onMessage("请乘客在乘客 App 补充目的地，核对体验报价后再开始行程")
-                                        store.refresh()
-                                    } else {
-                                        verify = true
-                                        tail = ""
-                                        verifyError = null
-                                    }
-                                }
-                                Stage.RESERVED,
-                                Stage.PICKUP,
-                                Stage.TRIP -> {
-                                    val current = store.state.value.orders.find { it.id == order.id }
-                                    if (current?.mayAdvanceFrom(order.stage) == true) {
-                                        store.perform("order.advance", JSONObject().put("id", order.id).put("expectedStage", order.stage.name)) {
-                                            navigateForNewLeg(context, store, order.id, order.stage, onNavigate)
-                                        }
-                                    } else {
-                                        onMessage("订单状态已更新，请刷新后再操作")
-                                        store.refresh()
-                                    }
-                                }
-                                Stage.WAIT_PAY -> onHome()
-                                Stage.PREPAY,
-                                Stage.BID_SENT -> store.refresh()
-                                else -> onHome()
-                            }
-                        },
+                        onClick = triggerPrimaryAction,
                     )
                 }
                 if (hasPendingWaypoints) {
@@ -1359,6 +1351,7 @@ fun ConnectedTrip(
                     order.pendingWaypoints.firstOrNull()?.index,
                     hasPendingWaypoints,
                     distancePending,
+                    consentState,
                     order.canCancel,
                     order.participationCancelled,
                 ),
@@ -1396,7 +1389,7 @@ fun ConnectedTrip(
                         if (order.stage == Stage.TRIP && order.waypoints.isNotEmpty()) item { TripWaypoints(order, store, onMessage) }
                         else item { SheetCard { RouteStops(order, compact = true, prominent = true) } }
                         if (order.shared && order.passengerRemark.isNotBlank()) item { SheetCard { PassengerRemarkLine(order) } }
-                        item { DriverTripDistanceCard(order.id, order.stage.name, store, onRelocate = { navigate("relocate") }) }
+                        item { DriverTripDistanceCard(order.id, order.stage.name, store, onRelocate = { navigate("relocate") }, onReRequest = triggerPrimaryAction) }
                         if (order.stage == Stage.ARRIVED)
                             item {
                                 SheetCard {
@@ -1450,7 +1443,7 @@ fun ConnectedTrip(
             MapPanelLayout(
                 saveKey = tripScope,
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                attentionKey = listOf(order.stage, hasPendingWaypoints, distancePending, order.canCancel),
+                attentionKey = listOf(order.stage, hasPendingWaypoints, distancePending, consentState, order.canCancel),
                 collapsedLabel = "显示行程操作",
                 halfMapFraction = 0.66f,
                 minHalfContent = 124.dp,
