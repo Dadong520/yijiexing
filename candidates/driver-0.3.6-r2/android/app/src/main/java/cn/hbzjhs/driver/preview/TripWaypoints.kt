@@ -10,20 +10,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * Origin, every waypoint in original order and the destination, with completed / next markers.
  * Waypoint labels are display positions; the server identifies stops by [StopRow.waypointIndex].
  */
 @Composable
-internal fun OrderStopsList(order: DriverOrder, compact: Boolean = false) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun OrderStopsList(order: DriverOrder, compact: Boolean = false, prominent: Boolean = false) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (prominent) 8.dp else 6.dp)) {
         NavigationSessionRules.stopRows(order).forEach { row ->
             val (dot, halo) = when {
                 row.waypointIndex != null -> Sky to SkySoft
@@ -31,30 +34,43 @@ internal fun OrderStopsList(order: DriverOrder, compact: Boolean = false) {
                 else -> Orange to WarmSoft
             }
             val singleChar = row.label.length == 1
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            val outerBadge = if (prominent) 36.dp else 30.dp
+            val innerBadge = if (prominent) 28.dp else 23.dp
+            val badgeTextSp = if (prominent) 13.sp else 11.sp
+            val rowModifier = if (prominent) {
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SurfaceMuted)
+                    .border(1.dp, Line, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            } else {
+                Modifier.fillMaxWidth()
+            }
+            Row(rowModifier, verticalAlignment = if (prominent) Alignment.CenterVertically else Alignment.Top) {
                 Box(
                     Modifier
-                        .padding(top = 1.dp, end = 8.dp)
-                        .then(if (singleChar) Modifier.size(22.dp) else Modifier.widthIn(min = 24.dp).height(22.dp))
+                        .padding(top = if (prominent) 0.dp else 1.dp, end = if (prominent) 10.dp else 8.dp)
+                        .then(if (singleChar) Modifier.size(outerBadge) else Modifier.widthIn(min = outerBadge).height(outerBadge))
                         .clip(CircleShape)
                         .background(halo)
-                        .padding(horizontal = if (singleChar) 0.dp else 4.dp),
+                        .padding(horizontal = if (singleChar) 0.dp else 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         Modifier
-                            .then(if (singleChar) Modifier.size(18.dp) else Modifier.fillMaxHeight().padding(vertical = 2.dp))
+                            .then(if (singleChar) Modifier.size(innerBadge) else Modifier.fillMaxHeight().padding(vertical = 3.dp))
                             .clip(CircleShape)
                             .background(dot)
-                            .padding(horizontal = if (singleChar) 0.dp else 4.dp),
+                            .padding(horizontal = if (singleChar) 0.dp else 5.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = row.label,
                             color = Color.White,
-                            fontSize = 10.sp,
-                            lineHeight = 10.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = badgeTextSp,
+                            lineHeight = badgeTextSp,
+                            fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center,
                             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                         )
@@ -63,13 +79,20 @@ internal fun OrderStopsList(order: DriverOrder, compact: Boolean = false) {
                 Text(
                     row.name,
                     modifier = Modifier.weight(1f),
-                    fontSize = if (compact || row.waypointIndex != null) DriverType.Body else DriverType.Title,
-                    lineHeight = 22.sp,
-                    fontWeight = if (row.waypointIndex != null) FontWeight.Medium else FontWeight.SemiBold,
+                    fontSize = when {
+                        prominent && row.waypointIndex != null -> 15.sp
+                        prominent -> 17.sp
+                        compact || row.waypointIndex != null -> DriverType.Body
+                        else -> DriverType.Title
+                    },
+                    lineHeight = if (prominent) 23.sp else 22.sp,
+                    fontWeight = if (prominent && row.waypointIndex == null) FontWeight.Bold else if (row.waypointIndex != null) FontWeight.Medium else FontWeight.SemiBold,
+                    maxLines = if (prominent || compact) 2 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
                     color = if (row.progress == StopProgress.DONE) Muted else Ink,
                 )
                 when (row.progress) {
-                    StopProgress.DONE -> Text("已完成", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 3.dp))
+                    StopProgress.DONE -> Text("已完成", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
                     StopProgress.NEXT -> Pill("下一站")
                     StopProgress.PENDING -> Unit
                 }

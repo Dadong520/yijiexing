@@ -7,7 +7,13 @@ import android.widget.Toast
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -27,11 +33,23 @@ fun orderSummary(order: JSONObject, zone: ZoneId = ZoneId.systemDefault()): Stri
 }
 
 @Composable
-fun IdentifierButton(value: String, label: String = "订单编号") {
+fun IdentifierButton(value: String, label: String = "订单编号", modifier: Modifier = Modifier) {
   if (value.isBlank()) return
   var visible by remember(value) { mutableStateOf(false) }
   val context = LocalContext.current
-  PassengerTextButton(onClick = { visible = true }) { Text("查看$label") }
+  PassengerTextButton(
+    onClick = { visible = true },
+    modifier = modifier,
+    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+  ) {
+    Text(
+      "查看$label",
+      fontSize = 13.sp,
+      fontWeight = FontWeight.SemiBold,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
   PassengerModalSlot(visible)
   if (visible)
     PassengerDialog(

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -25,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -344,10 +347,36 @@ internal class DriverUpdateOwner : ViewModel() {
 
 @Composable
 internal fun DriverUpdateCheckControl() {
-    Column {
-        Text("当前版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）", fontSize = 12.sp, color = Muted)
-        DriverTextButton(onClick = { DriverUpdateRequests.request() }) { Text("检查更新") }
-        if (DriverUpdateRequests.status.isNotBlank()) Text(DriverUpdateRequests.status, fontSize = 12.sp, color = Muted)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text("当前版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）", fontSize = 13.sp, color = Muted)
+            if (DriverUpdateRequests.status.isNotBlank()) {
+                Text(
+                    DriverUpdateRequests.status,
+                    fontSize = 12.sp,
+                    color = GreenStrong,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        Surface(
+            onClick = { DriverUpdateRequests.request() },
+            shape = RoundedCornerShape(8.dp),
+            color = Pale,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Green.copy(alpha = 0.35f)),
+        ) {
+            Text(
+                "检查更新",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = GreenStrong,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+        }
     }
 }
 

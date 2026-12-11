@@ -142,17 +142,17 @@ fun AddressRow(
     Modifier
       .fillMaxWidth()
       .clickable(role = Role.Button, onClick = onClick)
-      .heightIn(min = 52.dp)
-      .padding(vertical = 7.dp),
+      .heightIn(min = 56.dp)
+      .padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     if (pinKind != null) {
       RouteBadgeIcon(pinKind)
     } else {
       Box(
         modifier = Modifier
-          .size(10.dp)
+          .size(12.dp)
           .background(
             dot ?: if (emphasize) Amber else Teal,
             CircleShape,
@@ -428,33 +428,39 @@ fun PassengerSegmentTabs(
   Row(
     modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(10.dp))
-      .background(SurfaceMuted)
-      .padding(3.dp),
+      .clip(RoundedCornerShape(12.dp))
+      .background(Color(0xFFE2E8F0))
+      .border(1.dp, Color(0xFFD5DEE8), RoundedCornerShape(12.dp))
+      .padding(4.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     items.forEachIndexed { idx, label ->
       val on = idx == selectedIndex
-      Box(
-        Modifier
+      Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = if (on) Color.White else Color.Transparent,
+        shadowElevation = if (on) 2.dp else 0.dp,
+        border = if (on) BorderStroke(1.2.dp, Teal.copy(alpha = 0.45f)) else null,
+        modifier = Modifier
           .weight(1f)
-          .heightIn(min = 38.dp)
-          .clip(RoundedCornerShape(8.dp))
-          .background(if (on) Color.White else Color.Transparent)
-          .then(if (on) Modifier.border(1.dp, Teal.copy(alpha = 0.25f), RoundedCornerShape(8.dp)) else Modifier)
-          .selectable(selected = on, enabled = enabled, role = Role.Tab, onClick = { onSelect(idx) })
-          .padding(horizontal = 8.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
+          .heightIn(min = 40.dp)
+          .clip(RoundedCornerShape(9.dp))
+          .selectable(selected = on, enabled = enabled, role = Role.Tab, onClick = { onSelect(idx) }),
       ) {
-        Text(
-          label,
-          fontSize = 13.sp,
-          lineHeight = 18.sp,
-          fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-          color = if (!enabled) DisabledText else if (on) BrandStrong else Muted,
-          maxLines = 1,
-          textAlign = TextAlign.Center,
-        )
+        Box(
+          Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            label,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (!enabled) DisabledText else if (on) BrandStrong else Ink.copy(alpha = 0.78f),
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+          )
+        }
       }
     }
   }

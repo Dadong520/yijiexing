@@ -200,6 +200,8 @@ object GrabActions {
     private var pollJob: Job? = null
     private var oneShot: Job? = null
     private var lastStateAt = Long.MIN_VALUE / 2
+    private var lastCompetitionStateStartedAt = Long.MIN_VALUE
+    private val resultCheckAt = mutableMapOf<String, Long>()
     /** /api/state reads currently on the wire from any base poller or the candidate poll. */
     private var inFlight = 0
     private val mutableVersion = MutableStateFlow(0L)
@@ -264,6 +266,8 @@ object GrabActions {
 
     private fun resetLocal() {
         anchors.clear()
+        resultCheckAt.clear()
+        lastCompetitionStateStartedAt = Long.MIN_VALUE
         known.clear()
         pollJob?.cancel()
         pollJob = null
@@ -273,8 +277,15 @@ object GrabActions {
         bump()
     }
 
+    private fun effectiveCompetition(account: String, order: DriverOrder): OrderCompetition? {
+        val current = order.competition ?: return null
+        if (account.isBlank() || account != watch.account || current.status != "READY") return current
+        val cached = known[order.id]?.competition ?: return current
+        return if (cached.round == current.round && cached.status != "READY") cached else current
+    }
+
     fun availability(account: String, order: DriverOrder): GrabAvailability {
-        val c = order.competition
+        val c = effectiveCompetition(account, order)
         return CompetitionRules.availability(
             order.kind.name, order.stage.name, c,
             c?.let { anchors[anchorKey(order.id, it.round)] }, now(),
@@ -301,7 +312,7 @@ object GrabActions {
      * one, the round isn't OPEN, or no measured anchor exists (e.g. after a reset) — never invented.
      */
     fun competitionRemainingMs(account: String, order: DriverOrder): Long? {
-        val c = order.competition ?: return null
+        val c = effectiveCompetition(account, order) ?: return null
         if (account.isBlank() || account != watch.account || c.status != "OPEN") return null
         val deadline = anchors[anchorKey(order.id, c.round)] ?: return null
         return deadline - now()
@@ -318,7 +329,7 @@ object GrabActions {
 
     /** What the 5s area of [order] shows for [account]; Hidden for BID/NEGOTIATED/no competition. */
     fun competitionCountdown(account: String, order: DriverOrder): CountdownPresentation.Competition =
-        CountdownPresentation.competition(order.kind.name, order.competition?.status, competitionRemainingMs(account, order))
+        CountdownPresentation.competition(order.kind.name, effectiveCompetition(account, order)?.status, competitionRemainingMs(account, order))
 
     fun competitionCountdown(key: GrabAlertKey): CountdownPresentation.Competition {
         val row = known[key.orderId] ?: return CountdownPresentation.Competition.Hidden
@@ -378,12 +389,33 @@ object GrabActions {
                 if (!owns()) return@launch
                 val postStarted = now()
                 val data = LocalApi.request("POST", "/api/action", body, credentials = credentials)
+                val postEnded = now()
                 if (!owns()) return@launch
                 // 200 only means "joined/pending"; never success. The outcome comes from state/results.
                 watch.sent(key, attempt.token, CompetitionWatch.Phase.PENDING)
                 if (!DriverUiPresence.visible) onBackgroundResult?.invoke(key, "已加入竞抢，等待派单结果")
-                if (data.has("state")) observeState(credentials, data, timing = RequestTiming(postStarted, now()))
-                else {
+                val timing = RequestTiming(postStarted, postEnded)
+                val resultNode = data.optJSONObject("result") ?: data
+                val joinedComp = parseCompetition(resultNode)
+                if (joinedComp?.status == "OPEN" && joinedComp.round == round &&
+                    postStarted >= lastCompetitionStateStartedAt
+                ) {
+                    val k = anchorKey(key.orderId, joinedComp.round)
+                    known[key.orderId]?.let { prev ->
+                        known[key.orderId] = prev.copy(competition = joinedComp)
+                    }
+                    anchorOpenRound(k, timing, joinedComp.remainingMs)
+                }
+                if (data.has("state")) {
+                    observeState(credentials, data, timing = timing)
+                } else if (joinedComp != null) {
+                    if (joinedComp.status != "OPEN" || joinedComp.remainingMs <= 600L) {
+                        val getStarted = now()
+                        val state = LocalApi.request("GET", "/api/state", credentials = credentials)
+                        if (!owns()) return@launch
+                        observeState(credentials, state, timing = RequestTiming(getStarted, now()))
+                    }
+                } else {
                     val getStarted = now()
                     val state = LocalApi.request("GET", "/api/state", credentials = credentials)
                     if (!owns()) return@launch
@@ -414,12 +446,24 @@ object GrabActions {
      * windows from the measured [timing] of the request that fetched it (null = unmeasured: no new
      * anchor), resolves waiting attempts, then forwards to the other listeners ([from] excluded).
      */
-    fun observeState(credentials: LocalApi.Credentials, data: JSONObject, from: Any? = null, timing: RequestTiming? = null) {
-        if (!LocalApi.isCurrent(credentials)) return
+    private fun anchorOpenRound(key: String, timing: RequestTiming?, remainingMs: Long) {
+        CompetitionWindow.anchor(anchors[key], timing, remainingMs)?.let { anchors[key] = it }
+        // The display stops conservatively. For the result read use the latest possible
+        // server deadline from this sample, so a request just before expiry cannot occupy it.
+        if (timing != null) {
+            val upper = timing.receivedAt + remainingMs
+            resultCheckAt[key] = minOf(resultCheckAt[key] ?: upper, upper)
+        }
+    }
+
+    fun observeState(credentials: LocalApi.Credentials, data: JSONObject, from: Any? = null, timing: RequestTiming? = null): Boolean {
+        if (!LocalApi.isCurrent(credentials)) return false
         val account = driverAccount(data)
-        val rows = data.optJSONObject("state")?.optJSONArray("orders") ?: return
-        if (account.isBlank()) return
+        val rows = data.optJSONObject("state")?.optJSONArray("orders") ?: return false
+        if (account.isBlank()) return false
         bindAccount(account)
+        if (timing != null && timing.startedAt < lastCompetitionStateStartedAt) return false
+        if (timing != null) lastCompetitionStateStartedAt = timing.startedAt
         val t = now()
         lastStateAt = t
         known.clear()
@@ -434,10 +478,11 @@ object GrabActions {
                 val k = anchorKey(id, c.round)
                 liveAnchors += k
                 // Keep the old anchor if this payload was unmeasured; never extend an existing one.
-                CompetitionWindow.anchor(anchors[k], timing, c.remainingMs)?.let { anchors[k] = it }
+                anchorOpenRound(k, timing, c.remainingMs)
             }
         }
         anchors.keys.retainAll(liveAnchors)
+        resultCheckAt.keys.retainAll(liveAnchors)
         watch.awaiting().forEach { a ->
             val outcome = CompetitionVerdicts.resolve(a.key, data, sentConfirmed = a.phase == CompetitionWatch.Phase.PENDING)
             when {
@@ -453,6 +498,7 @@ object GrabActions {
         stateListeners.filter { it !== from }.toList().forEach { it(credentials, data) }
         bump()
         if (watch.nextPollDelay(t) != null) ensurePolling(credentials)
+        return true
     }
 
     private fun sweepTimeouts() {
@@ -473,15 +519,30 @@ object GrabActions {
         val generation = watch.generation
         pollJob = scope.launch {
             while (isActive) {
-                val wait = watch.nextPollDelay(now()) ?: break
+                val nowMs = now()
+                val baseWait = watch.nextPollDelay(nowMs) ?: break
+                val nextDeadline = watch.awaiting().mapNotNull { a ->
+                    val r = a.key.round.toIntOrNull() ?: return@mapNotNull null
+                    resultCheckAt[anchorKey(a.key.orderId, r)]
+                }.minOrNull()
+                val wait = when {
+                    nextDeadline == null -> baseWait
+                    nextDeadline >= nowMs -> (nextDeadline - nowMs).coerceAtLeast(1L)
+                    nowMs - nextDeadline <= 6_000L -> minOf(baseWait, 600L)
+                    else -> baseWait
+                }
                 delay(wait)
                 if (generation != watch.generation || !LocalApi.isCurrent(credentials)) break
-                // Shares the wire with base polls: skip while another read is out or one just landed.
-                if (inFlight == 0 && now() - lastStateAt >= wait / 2) {
+                val deadlineDue = nextDeadline != null && now() >= nextDeadline
+                // One bounded result read can pass an old periodic read at the deadline.
+                // The older response cannot replace the competition state it has fetched.
+                if (watch.awaiting().isNotEmpty() &&
+                    (deadlineDue || (inFlight == 0 && now() - lastStateAt >= 300L))
+                ) {
                     inFlight++
                     try {
                         val started = now()
-                        val data = LocalApi.request("GET", "/api/state", credentials = credentials)
+                        val data = LocalApi.request("GET", "/api/state", credentials = credentials, stateReadTimeoutMs = 2_500)
                         if (generation != watch.generation) break
                         observeState(credentials, data, timing = RequestTiming(started, now()))
                     } catch (e: CancellationException) {
@@ -790,17 +851,18 @@ fun CompetitionCard(order: DriverOrder, store: ConnectedStore, onGrab: (DriverOr
     val version by GrabActions.version.collectAsState()
     val account = driverAccount(payload)
     var tick by remember(order.id) { mutableIntStateOf(0) }
-    LaunchedEffect(order.id, order.competition?.status) {
-        while (order.competition?.status == "OPEN") {
-            delay(200)
-            tick++
-        }
-    }
     val availability = GrabActions.availability(account, order)
     val label = competitionLabel(account, order, version, tick)
     val serverPending = order.competition?.myOutcome == "PENDING"
     // Server-anchored 5s window only (same deadline GrabActions enforces); never a local restart.
     val countdown = remember(order, account, version, tick) { GrabActions.competitionCountdown(account, order) }
+    val running = countdown is CountdownPresentation.Competition.Running
+    LaunchedEffect(order.id, running) {
+        while (running) {
+            delay(200)
+            tick++
+        }
+    }
     SheetCard {
         Text("5秒竞抢 · 第${order.competition?.round ?: 1}轮", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
         if (countdown != CountdownPresentation.Competition.Hidden)
@@ -809,8 +871,8 @@ fun CompetitionCard(order: DriverOrder, store: ConnectedStore, onGrab: (DriverOr
             when (availability) {
                 GrabAvailability.CAN_GRAB ->
                     if (order.competition?.status == "OPEN") "本轮竞抢已开启，截止前仍可抢单。" else "首位司机抢单后开启5秒竞抢。"
-                GrabAvailability.COMPETING -> "你已加入本轮竞抢，等待服务端派单结果；未获派前不会导航或显示乘客联系方式。"
-                GrabAvailability.CLOSED_WAITING -> "本轮已截止，等待服务端派单结果。"
+                GrabAvailability.COMPETING -> "你已加入本轮竞抢，正在同步派单结果；未获派前不会导航或显示乘客联系方式。"
+                GrabAvailability.CLOSED_WAITING -> "5 秒竞抢已截止 · 正在同步派单结果…"
                 else -> "本轮你已不可参与，订单状态以服务端为准。"
             } + "\n" + COMPETITION_NOTE,
             fontSize = 14.sp,

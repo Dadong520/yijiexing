@@ -164,6 +164,7 @@ object LocalApi {
         body: JSONObject? = null,
         authenticated: Boolean = true,
         credentials: Credentials = credentials(),
+        stateReadTimeoutMs: Int? = null,
     ): JSONObject =
         withContext(Dispatchers.IO) {
             val origin = validateCloudEndpoint(baseUrl)
@@ -179,8 +180,8 @@ object LocalApi {
             try {
                 connection.instanceFollowRedirects = false
                 connection.requestMethod = method
-                connection.connectTimeout = 20000
-                connection.readTimeout = 75000
+                connection.connectTimeout = stateReadTimeoutMs ?: 20_000
+                connection.readTimeout = stateReadTimeoutMs ?: 75_000
                 connection.setRequestProperty("Accept", "application/json")
                 connection.setRequestProperty("User-Agent", "YiJieXing-Android-Cloud/0.3.1")
                 if (authenticated && credentials.token.isNotBlank())
@@ -603,11 +604,12 @@ class ConnectedStore(app: Application) : AndroidViewModel(app) {
             if (LocalApi.token.isNotBlank()) {
                 val s = data.optJSONObject("state")
                 if (s != null) {
-                    mutableState.value = parseDriverState(s)
-                    mutablePayload.value = JSONObject(data.toString())
-                    AmapRuntime.configure(data.optJSONObject("mapConfig"))
-                    // Window anchors and candidate verdicts read every authoritative state once.
-                    GrabActions.observeState(LocalApi.credentials(), data, from = externalState, timing = timing)
+                    val accepted = GrabActions.observeState(LocalApi.credentials(), data, from = externalState, timing = timing)
+                    if (accepted) {
+                        mutableState.value = parseDriverState(s)
+                        mutablePayload.value = JSONObject(data.toString())
+                        AmapRuntime.configure(data.optJSONObject("mapConfig"))
+                    }
                 }
             }
         }
