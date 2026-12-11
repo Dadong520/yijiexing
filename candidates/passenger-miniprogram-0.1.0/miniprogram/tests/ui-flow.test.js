@@ -193,3 +193,76 @@ test('order-detail opens consent modal per consent ID and shared.decorate format
   });
   assert.equal(page.data.consentModalDismissed, false);
 });
+
+test('home choosePoint directly opens WeChat location picker without intermediate places page while experience still opens places', async () => {
+  const calls = [];
+  const navigated = [];
+  const { page } = load('home', {
+    picker: {
+      async pickLocation({ purpose }) {
+        calls.push(purpose);
+        return purpose === 'origin'
+          ? { name: '万达广场', latitude: 30.69, longitude: 111.29, coordinateSystem: 'WGS84' }
+          : { name: '宜昌东站', latitude: 30.66, longitude: 111.37, coordinateSystem: 'WGS84' };
+      }
+    },
+    wx: {
+      navigateTo(opts) { navigated.push(opts.url); }
+    }
+  });
+
+  await page.choosePoint({ currentTarget: { dataset: { purpose: 'origin' } } });
+  await page.choosePoint({ currentTarget: { dataset: { purpose: 'destination' } } });
+  assert.deepEqual(calls, ['origin', 'destination']);
+  assert.deepEqual(navigated, []);
+  assert.equal(page.data.origin.name, '万达广场');
+  assert.equal(page.data.destination.name, '宜昌东站');
+
+  page.experience({ currentTarget: { dataset: { purpose: 'origin' } } });
+  assert.deepEqual(navigated, ['/pages/places/index?pick=origin']);
+});
+
+test('home renders real onlineDrivers and active driver location on map without fabricating missing vehicles', () => {
+  const { page } = load('home');
+  page.syncState({ orders: [] });
+  assert.equal(page.data.onlineVehicleCount, 0);
+  assert.equal(page.data.markers.length, 0);
+  assert.match(page.data.vehicleBadgeText, /待服务端推送/);
+
+  page.syncState({
+    onlineDrivers: [
+      { id: 'D1', plate: '鄂E11111', location: { latitude: 30.701, longitude: 111.291, heading: 45 } },
+      { driverId: 'D2', latitude: 30.705, longitude: 111.295, heading: 120 }
+    ],
+    orders: [
+      {
+        id: 'ORD-ACT',
+        kind: 'STANDARD',
+        stage: 'PICKUP',
+        driverId: 'D1',
+        driver: { id: 'D1', plate: '鄂E11111', location: { latitude: 30.702, longitude: 111.292 } }
+      }
+    ]
+  });
+
+  assert.equal(page.data.onlineVehicleCount, 2);
+  assert.equal(page.data.markers.length, 2);
+  assert.equal(page.data.markers[0].iconPath, '/assets/icons/map-car.png');
+  assert.equal(page.data.markers[1].iconPath, '/assets/icons/map-car.png');
+  assert.equal(page.data.markers[0].latitude, 30.702);
+  assert.match(page.data.vehicleBadgeText, /2 辆/);
+});
+
+test('home and avatar PNG assets exist and are non-empty', () => {
+  for (const rel of [
+    'assets/avatars/avatar-male.png',
+    'assets/avatars/avatar-female.png',
+    'assets/icons/scan.png',
+    'assets/icons/map-car.png'
+  ]) {
+    const p = path.join(root, rel);
+    assert.ok(fs.existsSync(p), 'missing ' + rel);
+    const size = fs.statSync(p).size;
+    assert.ok(size > 100 && size <= 40 * 1024, rel + ' size out of bounds: ' + size);
+  }
+});

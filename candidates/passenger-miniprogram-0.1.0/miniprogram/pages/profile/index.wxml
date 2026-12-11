@@ -9,8 +9,11 @@
   <!-- 顶部个人卡片 -->
   <view class="user-card">
     <image class="profile-car-img" src="/assets/icons/car-watermark.png" mode="aspectFit" />
-    <view class="avatar-circle">
-      <image class="avatar-img" src="/assets/icons/avatar.png" mode="aspectFit" />
+    <view class="avatar-picker-box" bindtap="onOpenAvatarModal">
+      <view class="avatar-circle">
+        <image class="avatar-img" src="{{avatarSrc}}" mode="aspectFill" binderror="onAvatarImageError" />
+      </view>
+      <text class="avatar-edit-pill">换头像</text>
     </view>
     <view class="user-meta">
       <view class="name-row">
@@ -246,6 +249,46 @@
     </view>
     <view class="uni-modal-footer">
       <button class="uni-btn-primary" bindtap="onCloseRules">我知道了</button>
+    </view>
+  </view>
+</view>
+
+<!-- 更换头像弹窗（默认卡通男士/女士 + 微信头像/相册自定义） -->
+<view wx:if="{{showAvatarModal}}" class="uni-modal-mask">
+  <view class="uni-modal-card">
+    <view class="uni-modal-header">
+      <view class="uni-modal-title">更换个人头像</view>
+      <view class="uni-modal-badge">{{avatarLabel}}</view>
+    </view>
+    <view class="uni-modal-body avatar-modal-body">
+      <view class="avatar-preview-stage">
+        <image class="avatar-preview-img" src="{{avatarSrc}}" mode="aspectFill" binderror="onAvatarImageError" />
+        <view class="avatar-preview-tip">当前头像：{{avatarLabel}}（同步展示于打车页顶部与个人中心）</view>
+      </view>
+
+      <view class="avatar-section-title">默认卡通头像</view>
+      <view class="avatar-preset-grid">
+        <view class="avatar-preset-card {{avatarMode==='preset' && avatarPreset==='male' ? 'selected' : ''}}" data-preset="male" bindtap="onSelectPresetAvatar">
+          <image class="avatar-preset-thumb" src="{{maleAvatarPath}}" mode="aspectFill" />
+          <text class="avatar-preset-name">卡通男士（默认）</text>
+          <text wx:if="{{avatarMode==='preset' && avatarPreset==='male'}}" class="avatar-preset-tag">已选用</text>
+        </view>
+        <view class="avatar-preset-card {{avatarMode==='preset' && avatarPreset==='female' ? 'selected' : ''}}" data-preset="female" bindtap="onSelectPresetAvatar">
+          <image class="avatar-preset-thumb" src="{{femaleAvatarPath}}" mode="aspectFill" />
+          <text class="avatar-preset-name">卡通女士</text>
+          <text wx:if="{{avatarMode==='preset' && avatarPreset==='female'}}" class="avatar-preset-tag">已选用</text>
+        </view>
+      </view>
+
+      <view class="avatar-section-title">自定义头像</view>
+      <view class="avatar-custom-actions">
+        <button class="uni-btn-primary avatar-wechat-btn" open-type="chooseAvatar" bindchooseavatar="onChooseWechatAvatar">使用微信头像</button>
+        <button class="avatar-album-btn" bindtap="onChooseAlbumAvatar">从相册或拍照选择</button>
+      </view>
+      <view class="avatar-local-note">头像当前保存于本机并即时同步至打车页，不改动账户注册信息。</view>
+    </view>
+    <view class="uni-modal-footer">
+      <button class="uni-btn-cancel" bindtap="onCloseAvatarModal">完成</button>
     </view>
   </view>
 </view>

@@ -87,9 +87,17 @@ const page = base({
 
     const points = [{ name: '上车点', latitude: o.originLat, longitude: o.originLng }];
     if (!o.destinationPending) points.push({ name: '目的地', latitude: o.destinationLat, longitude: o.destinationLng });
-    if (o.driver && o.driver.location) points.push(Object.assign({ name: '司机上报位置' }, o.driver.location));
+    if (o.driver && o.driver.location) points.push(Object.assign({ name: (o.driver.plate ? o.driver.plate + ' · ' : '') + '司机上报位置', isVehicle: true }, o.driver.location));
 
-    const markers = points.filter(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)).map((p, i) => Object.assign(coords.wgs84ToGcj02(p.latitude, p.longitude), {
+    const markers = points.filter(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)).map((p, i) => Object.assign(coords.wgs84ToGcj02(p.latitude, p.longitude), p.isVehicle ? {
+      id: i,
+      iconPath: '/assets/icons/map-car.png',
+      width: 34,
+      height: 34,
+      anchor: { x: 0.5, y: 0.5 },
+      title: p.name,
+      label: { content: p.name }
+    } : {
       id: i,
       iconPath: '/assets/location-pin.png',
       width: 28,
