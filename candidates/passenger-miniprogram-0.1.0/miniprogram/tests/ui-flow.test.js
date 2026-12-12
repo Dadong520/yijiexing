@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');const assert=require('node:assert/strict');const vm=require('node:vm');const fs=require('node:fs');const path=require('node:path');
 const root=path.resolve(__dirname,'..');
-function load(name,{store={},wx={},picker={}}={}){let page;const shared={base:x=>Object.assign({onShow(){}},x),store,present:{money:n=>(n/100).toFixed(2),shortTime:v=>v||''},coords:{gcj02ToWgs84:(latitude,longitude)=>({latitude,longitude}),wgs84ToGcj02:(latitude,longitude)=>({latitude,longitude}),point:(lat,lng)=>{if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw Error('坐标无效');return {latitude:lat,longitude:lng};}},error:e=>errors.push(e.message),modal:async()=>true,decorate:o=>o};const errors=[];const globalData={};vm.runInNewContext(fs.readFileSync(path.join(root,'pages',name,'index.js'),'utf8'),{require:p=>p==='../shared'?shared:p==='../../lib/operations'?require('../lib/operations'):picker,Page:p=>page=p,wx,getApp:()=>({globalData}),console,String,Number,JSON,Date,encodeURIComponent,decodeURIComponent});page.data=Object.assign({},page.data);page.setData=function(x){Object.assign(this.data,x);};return{page,errors,globalData};}
+function load(name,{store={},wx={},picker={}}={}){let page;const shared={base:x=>Object.assign({onShow(){}},x),store,present:{money:n=>(n/100).toFixed(2),shortTime:v=>v||''},coords:{readPoint:require('../lib/coordinates').readPoint,gcj02ToWgs84:(latitude,longitude)=>({latitude,longitude}),wgs84ToGcj02:(latitude,longitude)=>({latitude,longitude}),point:(lat,lng)=>{if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw Error('坐标无效');return {latitude:lat,longitude:lng};}},error:e=>errors.push(e.message),modal:async()=>true,decorate:o=>o};const errors=[];const globalData={};vm.runInNewContext(fs.readFileSync(path.join(root,'pages',name,'index.js'),'utf8'),{require:p=>p==='../shared'?shared:p==='../../lib/operations'?require('../lib/operations'):picker,Page:p=>page=p,wx,getApp:()=>({globalData}),console,String,Number,JSON,Date,encodeURIComponent,decodeURIComponent});page.data=Object.assign({},page.data);page.setData=function(x){Object.assign(this.data,x);};return{page,errors,globalData};}
 test('payment freezes amount and rejects a changed quote after confirmation',async()=>{let count=0,paid=0;const {page,errors}=load('order-detail',{store:{confirmPayment:()=>({id:'NEG1',expectedFare:++count===1?1000:1100,fareVersion:1,quoteVersion:2,amount:1000}),refresh:async()=>{},action:async()=>paid++}});page.data.id='NEG1';await page.pay();assert.equal(paid,0);assert.match(errors[0],/变化/);});
 test('payment preserves frozen id, amount and version in the submitted request',async()=>{let submitted;const frozen={id:'PORD1',expectedFare:2200,fareVersion:3};const {page}=load('order-detail',{store:{confirmPayment:()=>frozen,refresh:async()=>{},action:async(name,payload)=>{submitted={name,payload};}}});page.data.id='PORD1';await page.pay();assert.equal(submitted.name,'order.pay');assert.equal(submitted.payload.id,'PORD1');assert.equal(submitted.payload.expectedFare,2200);assert.equal(submitted.payload.fareVersion,3);assert.equal(submitted.payload.outcome,'SUCCESS');});
 test('negotiation accepts pair URI and stops malformed code before claiming',async()=>{const {page,errors}=load('negotiation');let claims=0;page.act=async()=>{claims++;};page.data.authenticated=true;page.data.pairCode='yijiexing://negotiation?code=abcdefghijkl';await page.claim();assert.equal(claims,1);assert.equal(page.data.pairCode,'abcdefghijkl');page.data.pairCode='bad code';await page.claim();assert.equal(claims,1);assert.match(errors[0],/配对码/);});
@@ -192,4 +192,93 @@ test('order-detail opens consent modal per consent ID and shared.decorate format
     }]
   });
   assert.equal(page.data.consentModalDismissed, false);
+});
+
+test('home choosePoint directly opens WeChat location picker without intermediate places page while experience still opens places', async () => {
+  const calls = [];
+  const navigated = [];
+  const { page } = load('home', {
+    picker: {
+      async pickLocation({ purpose }) {
+        calls.push(purpose);
+        return purpose === 'origin'
+          ? { name: '万达广场', latitude: 30.69, longitude: 111.29, coordinateSystem: 'WGS84' }
+          : { name: '宜昌东站', latitude: 30.66, longitude: 111.37, coordinateSystem: 'WGS84' };
+      }
+    },
+    wx: {
+      navigateTo(opts) { navigated.push(opts.url); }
+    }
+  });
+
+  await page.choosePoint({ currentTarget: { dataset: { purpose: 'origin' } } });
+  await page.choosePoint({ currentTarget: { dataset: { purpose: 'destination' } } });
+  assert.deepEqual(calls, ['origin', 'destination']);
+  assert.deepEqual(navigated, []);
+  assert.equal(page.data.origin.name, '万达广场');
+  assert.equal(page.data.destination.name, '宜昌东站');
+
+  page.experience({ currentTarget: { dataset: { purpose: 'origin' } } });
+  assert.deepEqual(navigated, ['/pages/places/index?pick=origin']);
+});
+
+test('home renders real onlineDrivers and active driver location on map without fabricating missing vehicles', () => {
+  const { page } = load('home');
+  page.syncState({ orders: [] });
+  assert.equal(page.data.onlineVehicleCount, 0);
+  assert.equal(page.data.markers.length, 0);
+  assert.match(page.data.vehicleBadgeText, /待服务端推送/);
+
+  page.syncState({
+    onlineDrivers: [
+      { id: 'D1', plate: '鄂E11111', location: { latitude: 30.701, longitude: 111.291, heading: 45 } },
+      { driverId: 'D2', latitude: 30.705, longitude: 111.295, heading: 120 }
+    ],
+    orders: [
+      {
+        id: 'ORD-ACT',
+        kind: 'STANDARD',
+        stage: 'PICKUP',
+        driverId: 'D1',
+        driver: { id: 'D1', plate: '鄂E11111', location: { latitude: 30.702, longitude: 111.292 } }
+      }
+    ]
+  });
+
+  assert.equal(page.data.onlineVehicleCount, 2);
+  assert.equal(page.data.markers.length, 2);
+  assert.equal(page.data.markers[0].iconPath, '/assets/icons/map-car.png');
+  assert.equal(page.data.markers[1].iconPath, '/assets/icons/map-car.png');
+  assert.equal(page.data.markers[0].latitude, 30.702);
+  assert.match(page.data.vehicleBadgeText, /2 辆/);
+});
+
+test('home and avatar PNG assets exist and are non-empty', () => {
+  for (const rel of [
+    'assets/avatars/avatar-male.png',
+    'assets/avatars/avatar-female.png',
+    'assets/icons/scan.png',
+    'assets/icons/map-car.png'
+  ]) {
+    const p = path.join(root, rel);
+    assert.ok(fs.existsSync(p), 'missing ' + rel);
+    const size = fs.statSync(p).size;
+    assert.ok(size > 100 && size <= 40 * 1024, rel + ' size out of bounds: ' + size);
+  }
+});
+
+test('malformed vehicle locations leave valid nearby cars and the trip route visible', () => {
+  const {page} = load('home');
+  const invalid = [null, '', '  ', [], false, 0, 91, 'NaN'];
+  const onlineDrivers = invalid.map(latitude => ({ latitude, longitude: 111 }));
+  onlineDrivers.push({id: 'valid', location: {latitude: '30.7', longitude: 111}});
+  const active = {id: 'trip', stage: 'PICKUP', driver: {location: {latitude: 30, longitude: 181}}};
+  page.syncState({orders: [active], onlineDrivers});
+  assert.equal(page.data.markers.length, 1);
+  assert.equal(page.data.onlineVehicles[0].id, 'valid');
+  const detail = load('order-detail').page;
+  detail.data.id = active.id;
+  detail.syncState({orders: [{...active, originLat: 30, originLng: 111}]});
+  assert.equal(detail.data.markers.length, 1);
+  assert.equal(detail.data.markers[0].title, '上车点');
 });

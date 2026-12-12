@@ -6,6 +6,7 @@ const safety=require('../lib/safety');
 const extras=require('../lib/extras');
 const points=require('../lib/points');
 const operations=require('../lib/operations');
+const avatar=require('../lib/avatar');
 
 function buildFareBreakdown(order) {
   const { fare, fareDetail: detail, fareSource, kind, stage } = order;
@@ -41,5 +42,5 @@ function base(extra){const merged=Object.assign({data:{state:{},orders:[],authen
 function error(e){wx.showToast({title:e.message||String(e),icon:'none',duration:3000});}
 function modal(title,content){return new Promise(resolve=>wx.showModal({title,content,success:r=>resolve(r.confirm),fail:()=>resolve(false)}));}
 
-module.exports={base,store,present,coords,decorate,displayState,error,modal,coupons,safety,extras,points,getAccountOwner,operations};
+module.exports={base,store,present,coords,decorate,displayState,error,modal,coupons,safety,extras,points,getAccountOwner,operations,avatar};
 
