@@ -5,10 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const avatar = require('../lib/avatar');
 
-function makeMockWx({ failSaveFile = false } = {}) {
+function makeMockWx({ failSaveFile = false, savedPath } = {}) {
   const store = new Map();
+  const removed = [];
   return {
     store,
+    removed,
     getStorageSync(key) {
       return store.has(key) ? structuredClone(store.get(key)) : '';
     },
@@ -19,7 +21,10 @@ function makeMockWx({ failSaveFile = false } = {}) {
       return {
         saveFileSync(tempPath) {
           if (failSaveFile) throw new Error('fs quota');
-          return 'wxfile://usr/saved_' + path.basename(tempPath);
+          return savedPath ?? 'wxfile://usr/saved_' + path.basename(tempPath);
+        },
+        removeSavedFile({ filePath }) {
+          removed.push(filePath);
         }
       };
     }
@@ -69,10 +74,52 @@ test('avatar storage isolates accounts A, B, and guest and rejects unsafe custom
   assert.equal(avatar.resolveAvatar({ mode: 'custom', preset: 'male', customPath: 'data:text/html,x' }).src, '/assets/avatars/avatar-male.png');
 });
 
-test('persistTempAvatar prefers saveFileSync and falls back safely when filesystem throws', () => {
-  const wxOk = makeMockWx({ failSaveFile: false });
-  assert.equal(avatar.persistTempAvatar(wxOk, 'wxfile://tmp/pick.jpg'), 'wxfile://usr/saved_pick.jpg');
+test('custom avatar publishes only a permanent path after both writes succeed', () => {
+  const picked = 'wxfile://tmp/pick.jpg';
+  const saved = 'wxfile://usr/saved_pick.jpg';
+  const wxOk = makeMockWx();
+  const updated = avatar.saveTempAvatar(wxOk, picked, 'A');
+  assert.equal(updated.src, saved);
+  assert.equal(avatar.loadAvatar(wxOk, 'A').src, saved);
+  for (const wx of [makeMockWx({ failSaveFile: true }), makeMockWx({ savedPath: picked }),
+    makeMockWx({ savedPath: 'http://tmp/also-temporary.jpg' }), makeMockWx({ savedPath: '' })]) {
+    const previous = avatar.savePresetAvatar('female', wx, 'A');
+    assert.throws(() => avatar.saveTempAvatar(wx, picked, 'A'), /头像图片保存失败/);
+    assert.deepEqual(avatar.loadAvatar(wx, 'A'), previous);
+  }
+});
 
-  const wxFail = makeMockWx({ failSaveFile: true });
-  assert.equal(avatar.persistTempAvatar(wxFail, 'wxfile://tmp/pick.jpg'), 'wxfile://tmp/pick.jpg');
+test('metadata failures discard only the new file and preserve the previous record', () => {
+  const wx = makeMockWx();
+  const previous = avatar.saveCustomAvatar('wxfile://usr/previous.png', wx, 'A');
+  wx.setStorageSync = () => { throw new Error('storage quota'); };
+  assert.throws(() => avatar.saveTempAvatar(wx, 'wxfile://tmp/pick.jpg', 'A'), /头像设置保存失败/);
+  assert.deepEqual(avatar.loadAvatar(wx, 'A'), previous);
+  assert.deepEqual(wx.removed, ['wxfile://usr/saved_pick.jpg']);
+
+  wx.getStorageSync = () => { throw new Error('read error'); };
+  assert.throws(() => avatar.saveTempAvatar(wx, 'wxfile://tmp/other.jpg', 'A'), /头像设置读取失败/);
+  assert.deepEqual(wx.removed, ['wxfile://usr/saved_pick.jpg']);
+});
+
+test('avatar session keeps its epoch across refresh and changes on A to B to A logins', async () => {
+  const { createStore } = require('../lib/store');
+  let account = 'A';
+  const wx = makeMockWx();
+  const store = createStore({ wx, api: {
+    async request(op, body) {
+      if (op === 'login') account = body.mobile;
+      return { token: 'test-session', passenger: { id: account } };
+    }
+  } });
+  await store.login('A', '111111');
+  const firstA = avatar.currentSession(store);
+  await store.refresh();
+  assert.equal(avatar.sameSession(firstA, avatar.currentSession(store)), true);
+  await store.logout();
+  await store.login('B', '111111');
+  await store.login('A', '111111');
+  const finalA = avatar.currentSession(store);
+  assert.equal(finalA.accountKey, firstA.accountKey);
+  assert.equal(avatar.sameSession(firstA, finalA), false);
 });

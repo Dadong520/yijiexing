@@ -9,7 +9,7 @@ function createStore(options={}) {
  if(config.baseUrl===LEGACY_ORIGIN)config={baseUrl:ORIGIN,access:''};
  const persist=()=>{try{platform.setStorageSync(key,{config,token,owner,pending});}catch(_){throw new Error('本地重试记录保存失败，请先清理存储空间');}};
  const persistReset=()=>{try{persist();}catch(err){try{if(platform.removeStorageSync)platform.removeStorageSync(key);}catch(_){}throw err;}};
- const snapshot=()=>copy({config:{baseUrl:config.baseUrl,hasAccess:!!config.access},authenticated:!!token,data,busy:!!busy,refreshing:!!refreshing,error,pending:pending.filter(p=>p.owner===owner).map(({owner,...p})=>p)});
+ const snapshot=()=>copy({config:{baseUrl:config.baseUrl,hasAccess:!!config.access},authenticated:!!token,sessionEpoch:epoch,data,busy:!!busy,refreshing:!!refreshing,error,pending:pending.filter(p=>p.owner===owner).map(({owner,...p})=>p)});
  const emit=()=>listeners.forEach(fn=>fn(snapshot()));
  const credentials=()=>({baseUrl:config.baseUrl,access:config.access,token});
  function invalidate(){mutation=null;epoch++;issued=0;applied=0;data=null;error='';}

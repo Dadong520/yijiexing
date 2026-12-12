@@ -5,9 +5,6 @@ const picker = require('../../lib/map-picker');
 const avatarLib = (shared && shared.avatar && typeof shared.avatar.loadAvatar === 'function')
   ? shared.avatar
   : null;
-const getOwner = (shared && typeof shared.getAccountOwner === 'function')
-  ? shared.getAccountOwner
-  : (() => null);
 const DEFAULT_AVATAR = '/assets/avatars/avatar-male.png';
 
 function extractOnlineVehicles(state, active) {
@@ -20,18 +17,15 @@ function extractOnlineVehicles(state, active) {
     const item = candidates[i];
     if (!item || typeof item !== 'object') continue;
     const loc = (item.location && typeof item.location === 'object') ? item.location : item;
-    const lat = Number(loc.latitude);
-    const lng = Number(loc.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-      continue;
-    }
+    const position = coords.readPoint(loc);
+    if (!position) continue;
     const id = String(item.driverId || item.id || '').trim() || ('veh-' + i);
     const heading = Number(loc.heading ?? loc.bearing ?? item.heading ?? item.bearing);
     const plate = String(item.plate || '').trim();
     const record = {
       id,
-      latitude: lat,
-      longitude: lng,
+      latitude: position.latitude,
+      longitude: position.longitude,
       heading: Number.isFinite(heading) ? heading : 0,
       plate,
       title: plate ? ('在线车辆 · ' + plate) : '附近在线车辆',
@@ -47,16 +41,15 @@ function extractOnlineVehicles(state, active) {
 
   if (active && active.driver && active.driver.location) {
     const loc = active.driver.location;
-    const lat = Number(loc.latitude);
-    const lng = Number(loc.longitude);
-    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+    const position = coords.readPoint(loc);
+    if (position) {
       const id = String(active.driverId || active.driver.id || 'active-driver');
       const heading = Number(loc.heading ?? loc.bearing);
       const plate = String(active.driver.plate || '').trim();
       const record = {
         id,
-        latitude: lat,
-        longitude: lng,
+        latitude: position.latitude,
+        longitude: position.longitude,
         heading: Number.isFinite(heading) ? heading : 0,
         plate,
         title: plate ? ('接驾车辆 · ' + plate) : '接驾车辆实时定位',
@@ -87,6 +80,7 @@ const page = base({
     scheduledTime: '',
     riderId: '',
     riderLabel: '本人',
+    avatarImages: [{ id: 0, src: DEFAULT_AVATAR }],
     avatarSrc: DEFAULT_AVATAR,
     avatarMode: 'preset',
     onlineVehicles: [],
@@ -98,34 +92,14 @@ const page = base({
     polyline: []
   },
 
-  applyAvatarInfo(info) {
-    const next = info || { mode: 'preset', src: DEFAULT_AVATAR };
-    this.setData({
-      avatarSrc: next.src || DEFAULT_AVATAR,
-      avatarMode: next.mode || 'preset'
-    });
-  },
-
   refreshAvatar() {
-    try {
-      const accountKey = getOwner();
-      if (!avatarLib) {
-        this.applyAvatarInfo(null);
-        return;
-      }
-      const wxPlatform = typeof wx !== 'undefined' ? wx : null;
-      this.applyAvatarInfo(avatarLib.loadAvatar(wxPlatform, accountKey));
-    } catch (_) {
-      this.applyAvatarInfo(null);
-    }
+    if (!avatarLib) return;
+    const session = avatarLib.currentSession(store);
+    avatarLib.renderAvatar(this, avatarLib.loadAvatar(wx, session.accountKey), session);
   },
 
-  onAvatarImageError() {
-    if (this.data.avatarMode !== 'custom') return;
-    const accountKey = getOwner();
-    const wxPlatform = typeof wx !== 'undefined' ? wx : null;
-    const info = avatarLib ? avatarLib.resetToPreset(wxPlatform, accountKey) : null;
-    this.applyAvatarInfo(info);
+  onAvatarImageError(e) {
+    if (avatarLib) avatarLib.showImageFallback(this, e, avatarLib.currentSession(store));
   },
 
   goProfile() {

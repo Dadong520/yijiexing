@@ -89,7 +89,10 @@ const page = base({
     if (!o.destinationPending) points.push({ name: '目的地', latitude: o.destinationLat, longitude: o.destinationLng });
     if (o.driver && o.driver.location) points.push(Object.assign({ name: (o.driver.plate ? o.driver.plate + ' · ' : '') + '司机上报位置', isVehicle: true }, o.driver.location));
 
-    const markers = points.filter(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)).map((p, i) => Object.assign(coords.wgs84ToGcj02(p.latitude, p.longitude), p.isVehicle ? {
+    const markers = points.map(p => {
+      const position = coords.readPoint(p);
+      return position && Object.assign({}, p, position);
+    }).filter(Boolean).map((p, i) => Object.assign(coords.wgs84ToGcj02(p.latitude, p.longitude), p.isVehicle ? {
       id: i,
       iconPath: '/assets/icons/map-car.png',
       width: 34,

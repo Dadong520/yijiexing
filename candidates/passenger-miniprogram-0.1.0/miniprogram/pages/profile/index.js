@@ -12,6 +12,9 @@ const page = base({
     showPointsModal: false,
     showRulesModal: false,
     showAvatarModal: false,
+    avatarModals: [],
+    avatarWechatControls: [],
+    avatarImages: [{ id: 0, src: DEFAULT_AVATAR }],
     avatarSrc: DEFAULT_AVATAR,
     avatarMode: 'preset',
     avatarPreset: 'male',
@@ -37,28 +40,13 @@ const page = base({
     this.refreshPoints();
   },
 
-  applyAvatarInfo(info) {
-    const next = info || { mode: 'preset', preset: 'male', src: DEFAULT_AVATAR, label: '卡通男士' };
-    this.setData({
-      avatarSrc: next.src || DEFAULT_AVATAR,
-      avatarMode: next.mode || 'preset',
-      avatarPreset: next.preset || 'male',
-      avatarLabel: next.label || '卡通男士'
-    });
-  },
-
   refreshAvatar() {
-    try {
-      const accountKey = typeof getAccountOwner === 'function' ? getAccountOwner() : null;
-      if (!avatarLib) {
-        this.applyAvatarInfo(null);
-        return;
-      }
-      const wxPlatform = typeof wx !== 'undefined' ? wx : null;
-      this.applyAvatarInfo(avatarLib.loadAvatar(wxPlatform, accountKey));
-    } catch (_) {
-      this.applyAvatarInfo(null);
+    if (!avatarLib) return;
+    const session = avatarLib.currentSession(store);
+    if (this._avatarModal && !avatarLib.sameSession(this._avatarModal.session, session)) {
+      this.closeAvatarModal();
     }
+    avatarLib.renderAvatar(this, avatarLib.loadAvatar(wx, session.accountKey), session);
   },
 
   refreshPoints() {
@@ -76,105 +64,128 @@ const page = base({
   },
 
   onOpenAvatarModal() {
+    if (!avatarLib || this._avatarModal) return;
+    const session = avatarLib.currentSession(store);
+    if (session.authenticated && !session.accountKey) return;
     this.refreshAvatar();
-    this.setData({ showAvatarModal: true });
+    const id = (this._avatarModalId || 0) + 1;
+    this._avatarModalId = id;
+    const modal = { id, session };
+    this._avatarModal = modal;
+    this.rotateWechatControl(modal);
+    this.setData({ showAvatarModal: true, avatarModals: [{ id }] });
   },
 
-  onCloseAvatarModal() {
-    this.setData({ showAvatarModal: false });
+  closeAvatarModal() {
+    this._avatarModal = null;
+    this.setData({ showAvatarModal: false, avatarModals: [], avatarWechatControls: [] });
+  },
+
+  activeAvatarModal(e) {
+    const modal = this._avatarModal;
+    const id = e?.currentTarget?.dataset?.modalId;
+    return modal && Number(id) === modal.id &&
+      avatarLib.sameSession(modal.session, avatarLib.currentSession(store)) ? modal : null;
+  },
+
+  onCloseAvatarModal(e) {
+    if (this.activeAvatarModal(e)) this.closeAvatarModal();
+  },
+
+  rotateWechatControl(modal) {
+    const id = (this._avatarWechatId || 0) + 1;
+    this._avatarWechatId = id;
+    modal.wechatId = id;
+    this.setData({ avatarWechatControls: [{ id }] });
   },
 
   onSelectPresetAvatar(e) {
-    const preset = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.preset;
-    const presetKey = preset === 'female' ? 'female' : 'male';
-    const accountKey = typeof getAccountOwner === 'function' ? getAccountOwner() : null;
-    const wxPlatform = typeof wx !== 'undefined' ? wx : null;
-    const info = avatarLib
-      ? avatarLib.savePresetAvatar(presetKey, wxPlatform, accountKey)
-      : {
-          mode: 'preset',
-          preset: presetKey,
-          src: presetKey === 'female' ? '/assets/avatars/avatar-female.png' : DEFAULT_AVATAR,
-          label: presetKey === 'female' ? '卡通女士' : '卡通男士'
-        };
-    this.applyAvatarInfo(info);
-    if (wxPlatform && typeof wxPlatform.showToast === 'function') {
-      wxPlatform.showToast({ title: '已切换为' + info.label, icon: 'success' });
-    }
-  },
-
-  saveChosenAvatarPath(rawPath, successTitle) {
-    const accountKey = typeof getAccountOwner === 'function' ? getAccountOwner() : null;
-    const wxPlatform = typeof wx !== 'undefined' ? wx : null;
+    const modal = this.activeAvatarModal(e);
+    if (!modal) return;
+    modal.album = null;
+    this.rotateWechatControl(modal);
     try {
-      const persisted = avatarLib ? avatarLib.persistTempAvatar(wxPlatform, rawPath) : String(rawPath || '').trim();
-      if (!persisted) throw new Error('头像图片路径无效，请重新选择');
-      const info = avatarLib
-        ? avatarLib.saveCustomAvatar(persisted, wxPlatform, accountKey)
-        : { mode: 'custom', preset: this.data.avatarPreset || 'male', src: persisted, label: '自定义头像' };
-      this.applyAvatarInfo(info);
-      this.setData({ showAvatarModal: false });
-      if (wxPlatform && typeof wxPlatform.showToast === 'function') {
-        wxPlatform.showToast({ title: successTitle || '头像已更换', icon: 'success' });
-      }
+      const info = avatarLib.savePresetAvatar(e.currentTarget.dataset.preset, wx, modal.session.accountKey);
+      avatarLib.renderAvatar(this, info, modal.session);
+      wx.showToast({ title: '已切换为' + info.label, icon: 'success' });
     } catch (err) {
       error(err);
     }
   },
 
+  saveChosenAvatarPath(modal, rawPath, successTitle) {
+    try {
+      const info = avatarLib.saveTempAvatar(wx, rawPath, modal.session.accountKey);
+      avatarLib.renderAvatar(this, info, modal.session);
+      this.closeAvatarModal();
+      wx.showToast({ title: successTitle, icon: 'success' });
+    } catch (err) {
+      error(err);
+    }
+  },
+
+  onStartWechatAvatar(e) {
+    const modal = this.activeAvatarModal(e);
+    if (modal && Number(e.currentTarget.dataset.wechatId) === modal.wechatId) modal.album = null;
+  },
+
   onChooseWechatAvatar(e) {
-    const avatarUrl = e && e.detail && e.detail.avatarUrl;
+    const modal = this.activeAvatarModal(e);
+    if (!modal || Number(e.currentTarget.dataset.wechatId) !== modal.wechatId) return;
+    modal.album = null;
+    this.rotateWechatControl(modal);
+    const avatarUrl = e.detail?.avatarUrl;
     if (!avatarUrl) {
-      if (typeof wx !== 'undefined' && wx.showToast) {
-        wx.showToast({ title: '未获取到微信头像，请尝试从相册选择', icon: 'none' });
-      }
+      wx.showToast({ title: '未获取到微信头像，请尝试从相册选择', icon: 'none' });
       return;
     }
-    this.saveChosenAvatarPath(avatarUrl, '已更换微信头像');
+    this.saveChosenAvatarPath(modal, avatarUrl, '已更换微信头像');
   },
 
-  onChooseAlbumAvatar() {
-    const wxPlatform = typeof wx !== 'undefined' ? wx : null;
-    if (!wxPlatform) return;
-    const onFail = err => {
-      const msg = (err && err.errMsg) || '';
-      if (/cancel/i.test(msg)) return;
-      error(new Error('暂时无法打开相册，请检查小程序相册权限'));
+  onChooseAlbumAvatar(e) {
+    const modal = this.activeAvatarModal(e);
+    if (!modal) return;
+    this.rotateWechatControl(modal);
+    const request = {};
+    modal.album = request;
+    const consume = () => {
+      if (this._avatarModal !== modal || modal.album !== request ||
+          !avatarLib.sameSession(modal.session, avatarLib.currentSession(store))) return false;
+      modal.album = null;
+      return true;
     };
-    if (typeof wxPlatform.chooseMedia === 'function') {
-      wxPlatform.chooseMedia({
-        count: 1,
-        mediaType: ['image'],
-        sourceType: ['album', 'camera'],
-        sizeType: ['compressed'],
-        success: res => {
-          const path = res && res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
-          if (path) this.saveChosenAvatarPath(path, '头像已更新');
-        },
-        fail: onFail
-      });
-    } else if (typeof wxPlatform.chooseImage === 'function') {
-      wxPlatform.chooseImage({
-        count: 1,
-        sizeType: ['compressed'],
-        sourceType: ['album', 'camera'],
-        success: res => {
-          const path = res && res.tempFilePaths && res.tempFilePaths[0];
-          if (path) this.saveChosenAvatarPath(path, '头像已更新');
-        },
-        fail: onFail
-      });
-    } else {
-      error(new Error('当前客户端不支持从相册选图'));
+    const onSuccess = path => {
+      if (consume()) this.saveChosenAvatarPath(modal, path, '头像已更新');
+    };
+    const onFail = err => {
+      if (consume() && !/cancel/i.test(err?.errMsg || '')) {
+        error(new Error('暂时无法打开相册，请检查相册权限'));
+      }
+    };
+    const selection = { count: 1, sourceType: ['album', 'camera'], sizeType: ['compressed'], fail: onFail };
+    try {
+      if (typeof wx.chooseMedia === 'function') {
+        wx.chooseMedia({
+          ...selection,
+          mediaType: ['image'],
+          success: res => onSuccess(res?.tempFiles?.[0]?.tempFilePath)
+        });
+      } else if (typeof wx.chooseImage === 'function') {
+        wx.chooseImage({
+          ...selection,
+          success: res => onSuccess(res?.tempFilePaths?.[0])
+        });
+      } else {
+        consume();
+        error(new Error('当前客户端不支持从相册选图'));
+      }
+    } catch (err) {
+      onFail(err);
     }
   },
 
-  onAvatarImageError() {
-    if (this.data.avatarMode !== 'custom') return;
-    const accountKey = typeof getAccountOwner === 'function' ? getAccountOwner() : null;
-    const wxPlatform = typeof wx !== 'undefined' ? wx : null;
-    const info = avatarLib ? avatarLib.resetToPreset(wxPlatform, accountKey) : null;
-    this.applyAvatarInfo(info);
+  onAvatarImageError(e) {
+    if (avatarLib) avatarLib.showImageFallback(this, e, avatarLib.currentSession(store));
   },
 
   goOrders() {
@@ -253,6 +264,13 @@ const show = page.onShow;
 page.onShow = function() {
   if (show) show.call(this);
   this.refreshAvatar();
+};
+
+const unload = page.onUnload;
+page.onUnload = function() {
+  this._avatarModal = null;
+  this._avatarRendered = null;
+  if (unload) unload.call(this);
 };
 
 Page(page);

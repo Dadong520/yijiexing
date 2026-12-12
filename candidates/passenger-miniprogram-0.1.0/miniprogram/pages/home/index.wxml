@@ -10,7 +10,7 @@
     <!-- 顶部状态栏：用户头像姓名 + 品牌 + 放大版扫码议价 -->
     <view class="top-nav-bar">
       <view class="user-brand-box" bindtap="goProfile">
-        <image class="home-avatar-img" src="{{avatarSrc}}" mode="aspectFill" binderror="onAvatarImageError" />
+        <image class="home-avatar-img" wx:for="{{avatarImages}}" wx:key="id" src="{{item.src}}" data-image-id="{{item.id}}" mode="aspectFill" binderror="onAvatarImageError" />
         <view class="brand-meta">
           <view class="brand-name-row">
             <text class="brand-title">宜捷行</text>
