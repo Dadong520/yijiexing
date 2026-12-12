@@ -33,13 +33,16 @@ const page = base({
     rating: 5,
     review: '',
     complaint: '',
+    paymentPending: false,
     remark: '',
     dispute: '',
     markers: [],
     mapLat: 30.697,
     mapLng: 111.286,
     showSafetyModal: false,
-    showDriverCardModal: false
+    showDriverCardModal: false,
+    consentModalDismissed: false,
+    quickEvalTags: ['驾驶平稳', '车内整洁', '服务热情', '路线熟悉']
   },
 
   onLoad(q) {
@@ -57,6 +60,13 @@ const page = base({
       return;
     }
     const o = decorate(raw);
+    const previous = this.data.order;
+    const stageAlert = raw.stage === 'ARRIVED'
+      ? { title: '司机已到达上车点', message: '请核对司机与车牌，并向司机提供乘车手机号尾号。' }
+      : raw.stage === 'WAIT_PAY' && raw.paymentStatus !== 'SUCCESS'
+        ? { title: '已送达目的地', message: '请核对费用后完成模拟支付。' }
+        : null;
+    o.stageAlertTitle = stageAlert ? stageAlert.title : '';
     o.company=require('../../lib/operations').companyView(raw.company);
     const dc = raw.distanceConsent;
     o.distanceConsent = dc ? Object.assign({}, dc, {
@@ -77,9 +87,20 @@ const page = base({
 
     const points = [{ name: '上车点', latitude: o.originLat, longitude: o.originLng }];
     if (!o.destinationPending) points.push({ name: '目的地', latitude: o.destinationLat, longitude: o.destinationLng });
-    if (o.driver && o.driver.location) points.push(Object.assign({ name: '司机上报位置' }, o.driver.location));
+    if (o.driver && o.driver.location) points.push(Object.assign({ name: (o.driver.plate ? o.driver.plate + ' · ' : '') + '司机上报位置', isVehicle: true }, o.driver.location));
 
-    const markers = points.filter(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)).map((p, i) => Object.assign(coords.wgs84ToGcj02(p.latitude, p.longitude), {
+    const markers = points.map(p => {
+      const position = coords.readPoint(p);
+      return position && Object.assign({}, p, position);
+    }).filter(Boolean).map((p, i) => Object.assign(coords.wgs84ToGcj02(p.latitude, p.longitude), p.isVehicle ? {
+      id: i,
+      iconPath: '/assets/icons/map-car.png',
+      width: 34,
+      height: 34,
+      anchor: { x: 0.5, y: 0.5 },
+      title: p.name,
+      label: { content: p.name }
+    } : {
       id: i,
       iconPath: '/assets/location-pin.png',
       width: 28,
@@ -89,13 +110,54 @@ const page = base({
       label: { content: p.name }
     }));
 
+    let consentModalDismissed = this.data.consentModalDismissed;
+    if (o.distanceConsent?.active) {
+      if (o.distanceConsent.id !== this._lastConsentId) {
+        this._lastConsentId = o.distanceConsent.id;
+        consentModalDismissed = false;
+      }
+    } else {
+      consentModalDismissed = false;
+    }
+
     this.setData({
       order: o,
       stepActive: calculateStep(o.stage),
       markers,
       mapLat: markers[0] ? markers[0].latitude : 30.697,
-      mapLng: markers[0] ? markers[0].longitude : 111.286
+      mapLng: markers[0] ? markers[0].longitude : 111.286,
+      consentModalDismissed
     });
+    if (o.distanceConsent?.active && o.distanceConsent.id !== this._scrolledConsent) {
+      this._scrolledConsent = o.distanceConsent.id;
+      if (typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+    }
+    if (stageAlert && !o.distanceConsent?.active &&
+        (!previous || previous.id !== o.id || previous.stage !== o.stage) &&
+        this._visible && typeof wx.showModal === 'function') {
+      const key = o.id + ':' + o.stage;
+      if (this._lastStageAlert !== key) {
+        this._lastStageAlert = key;
+        wx.showModal({ title: stageAlert.title, content: stageAlert.message, showCancel: false });
+      }
+    }
+  },
+
+  dismissConsentModal() {
+    this.setData({ consentModalDismissed: true });
+  },
+
+  reopenConsentModal() {
+    this.setData({ consentModalDismissed: false });
+  },
+
+  toggleEvalTag(e) {
+    const tag = e.currentTarget.dataset.tag;
+    if (!tag) return;
+    const current = String(this.data.review || '').trim();
+    const parts = current ? current.split(/[，,]\s*/).filter(Boolean) : [];
+    const next = parts.includes(tag) ? parts.filter(item => item !== tag) : parts.concat([tag]);
+    this.setData({ review: next.join('，') });
   },
 
   openSafetyPanel() {
@@ -220,21 +282,19 @@ const page = base({
   },
 
   async pay() {
-    let frozen;
+    if (this.data.busy || this.data.paymentPending) return;
+    this.setData({ paymentPending: true });
     try {
-      frozen = store.confirmPayment(this.data.id);
-    } catch (e) {
-      return error(e);
-    }
-    if (!await modal('确认模拟支付', '本次为模拟支付，不扣真实资金。确认金额 ¥' + present.money(frozen.expectedFare) + '。')) return;
-    try {
+      const frozen = store.confirmPayment(this.data.id);
+      if (!await modal('确认模拟支付', '本次为模拟支付，不扣真实资金。确认金额 ¥' + present.money(frozen.expectedFare) + '。')) return;
       await store.refresh();
       const now = store.confirmPayment(this.data.id);
       if (JSON.stringify(now) !== JSON.stringify(frozen)) throw new Error('金额或版本已变化，请重新确认');
       await store.action('order.pay', Object.assign({}, frozen, { outcome: 'SUCCESS' }));
-      // 遵循Codex协作与账务规则：PREPAY仅为预付，营销持久化与完单积分统一由服务端后续处理，客户端不充当账务权威
     } catch (e) {
       error(e);
+    } finally {
+      this.setData({ paymentPending: false });
     }
   },
 
@@ -257,7 +317,16 @@ const page = base({
   },
 
   async remark() {
-    await this.act('order.remark', { id: this.data.id, remark: this.data.remark });
+    const text = String(this.data.remark || '').trim();
+    if (!text) {
+      if (typeof wx !== 'undefined' && wx.showToast) wx.showToast({ title: '请输入备注内容', icon: 'none' });
+      return;
+    }
+    const res = await this.act('order.remark', { id: this.data.id, remark: text });
+    if (res) {
+      this.setData({ remark: '' });
+      if (typeof wx !== 'undefined' && wx.showToast) wx.showToast({ title: '备注已更新', icon: 'success' });
+    }
   },
 
   async destination() {
@@ -291,12 +360,26 @@ const page = base({
     });
   },
 
+  copyReference(e) {
+    const { code } = e.currentTarget.dataset;
+    if (code) wx.setClipboardData({ data: String(code) });
+  },
+
   async complain() {
-    await this.act('order.complaint', {
+    const content = String(this.data.complaint || '').trim();
+    if (!content) {
+      if (typeof wx !== 'undefined' && wx.showToast) wx.showToast({ title: '请填写投诉说明', icon: 'none' });
+      return;
+    }
+    const res = await this.act('order.complaint', {
       id: this.data.id,
       reason: '行程服务问题',
-      content: this.data.complaint
+      content
     });
+    if (res) {
+      this.setData({ complaint: '' });
+      if (typeof wx !== 'undefined' && wx.showToast) wx.showToast({ title: '投诉已提交，可在投诉记录查看', icon: 'none' });
+    }
   },
 
   async attach(e) {
