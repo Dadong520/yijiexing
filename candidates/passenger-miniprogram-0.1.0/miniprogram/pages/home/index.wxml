@@ -43,8 +43,8 @@
     </view>
 
     <!-- 放大地图展示区 + 在线车辆定位提示 -->
-    <view class="map-wrap">
-      <map class="main-map" latitude="{{mapLat}}" longitude="{{mapLng}}" markers="{{markers}}" scale="13" show-location="{{false}}" />
+    <view class="map-wrap {{origin ? 'with-pickup' : ''}}">
+      <map class="main-map" latitude="{{mapLat}}" longitude="{{mapLng}}" markers="{{markers}}" scale="{{origin ? 16 : 13}}" show-location="{{false}}" />
       <view class="map-vehicle-pill {{onlineVehicleCount > 0 ? 'online' : ''}}">
         <view class="vehicle-dot"></view>
         <text class="vehicle-pill-text">{{vehicleBadgeText}}</text>
@@ -82,6 +82,20 @@
             </view>
           </view>
           <view class="quick-pick-btn" data-purpose="origin" bindtap="experience">常用点</view>
+        </view>
+
+        <view wx:if="{{origin}}" class="pickup-panel">
+          <view class="pickup-heading">
+            <text>{{pickupOptions.length ? '推荐上车点 · 距原起点直线距离' : '附近上车点'}}</text>
+            <view class="pickup-map-link" bindtap="pickNearby">地图选门口 ›</view>
+          </view>
+          <scroll-view class="pickup-scroll" wx:if="{{pickupOptions.length || pickupChanged}}" scroll-x="{{true}}" show-scrollbar="{{false}}">
+            <view wx:if="{{pickupChanged}}" class="pickup-choice pickup-restore" bindtap="selectPickup" data-index="-1" data-revision="{{pickupRevision}}">恢复原起点</view>
+            <view wx:for="{{pickupOptions}}" wx:key="key" class="pickup-choice {{item.selected ? 'is-selected' : ''}}" bindtap="selectPickup" data-index="{{index}}" data-revision="{{pickupRevision}}">
+              <view class="pickup-title">{{item.name}}</view>
+              <view class="pickup-source">{{item.selected ? '已选' : item.source}} · {{item.distance}} 米</view>
+            </view>
+          </scroll-view>
         </view>
 
         <!-- 途经点列表 -->

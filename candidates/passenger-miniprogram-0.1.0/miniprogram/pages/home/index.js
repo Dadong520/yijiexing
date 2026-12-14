@@ -2,6 +2,7 @@
 const shared = require('../shared');
 const { base, store, coords, error } = shared;
 const picker = require('../../lib/map-picker');
+const { recommendations, distanceMeters } = require('../../lib/pickup-points');
 const avatarLib = (shared && shared.avatar && typeof shared.avatar.loadAvatar === 'function')
   ? shared.avatar
   : null;
@@ -73,6 +74,9 @@ const page = base({
     editingRemark: false,
     draftRemark: '',
     origin: null,
+    pickupOptions: [],
+    pickupChanged: false,
+    pickupRevision: 0,
     destination: null,
     waypoints: [],
     remark: '',
@@ -109,6 +113,14 @@ const page = base({
   },
 
   syncState(s) {
+    const session = avatarLib && avatarLib.currentSession(store);
+    if (this._pickupSession && !avatarLib.sameSession(this._pickupSession, session)) {
+      this._originRequest = null;
+      // A guest may select an origin before logging in. Private suggestions stay with their owner.
+      if (this._pickupSession.authenticated) this.resetPickup(null);
+    }
+    this._pickupSession = session;
+    this.refreshPickupOptions(s);
     const active = (s.orders || []).find(o => !['DONE', 'CANCELLED'].includes(o.stage) && !(o.kind === 'RESERVED' && ['AVAILABLE', 'RESERVED'].includes(o.stage))) || null;
     const reservations = (s.orders || []).filter(o => o.kind === 'RESERVED' && ['AVAILABLE', 'RESERVED'].includes(o.stage)).map(shared.decorate);
     const onlineVehicles = extractOnlineVehicles(s, active);
@@ -140,13 +152,82 @@ const page = base({
   async choosePoint(e) {
     const purpose = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.purpose;
     if (!['origin', 'destination', 'waypoint'].includes(purpose)) return;
+    const request = {};
+    if (purpose === 'origin') this._originRequest = request;
     try {
       const picked = await picker.pickLocation({ purpose });
+      if (purpose === 'origin' && !this.isCurrentPickupRequest(request)) return;
       if (picked && !picked.pendingPlugin) {
         this.applyPoint(purpose, picked);
       }
     } catch (err) {
       error(err);
+    }
+  },
+
+  isCurrentPickupRequest(request) {
+    if (this._originRequest !== request) return false;
+    return !this._pickupSession || avatarLib.sameSession(this._pickupSession, avatarLib.currentSession(store));
+  },
+
+  resetPickup(point) {
+    this._originRequest = null;
+    this._pickupAnchor = point;
+    this._manualPickup = null;
+    this.setData({ origin: point, pickupChanged: false, pickupOptions: [],
+      pickupRevision: this.data.pickupRevision + 1 });
+    this.refreshPickupOptions(this.data.state || {});
+  },
+
+  refreshPickupOptions(state) {
+    const anchor = this._pickupAnchor;
+    if (!anchor) return;
+    const options = recommendations(anchor, state);
+    if (this._manualPickup) {
+      const manual = { ...this._manualPickup };
+      const same = options.findIndex(p => distanceMeters(p, manual) < 12);
+      if (same >= 0) options.splice(same, 1);
+      options.unshift(manual);
+    }
+    const current = this.data.origin;
+    for (const p of options) {
+      p.key = [p.latitude, p.longitude].join(',');
+      p.selected = this.data.pickupChanged && current.name === p.name &&
+        p.latitude === current.latitude && p.longitude === current.longitude;
+    }
+    if (JSON.stringify(options) !== JSON.stringify(this.data.pickupOptions)) {
+      this.setData({ pickupOptions: options, pickupRevision: this.data.pickupRevision + 1 });
+    }
+  },
+
+  selectPickup(e) {
+    const { revision, index } = e.currentTarget.dataset;
+    if (this.data.busy || Number(revision) !== this.data.pickupRevision) return;
+    const selected = Number(index) === -1 ? this._pickupAnchor : this.data.pickupOptions[Number(index)];
+    if (!selected) return;
+    this.usePickup(selected);
+  },
+
+  usePickup(point) {
+    this._originRequest = null;
+    const { name, latitude, longitude } = point;
+    this.setData({ origin: { name, latitude, longitude }, pickupChanged: point !== this._pickupAnchor });
+    this.refreshPickupOptions(this.data.state || {});
+    this.drawMap();
+  },
+
+  async pickNearby() {
+    const anchor = this._pickupAnchor;
+    if (!anchor || this.data.busy) return;
+    const request = {};
+    this._originRequest = request;
+    try {
+      const location = coords.wgs84ToGcj02(anchor.latitude, anchor.longitude);
+      const result = await picker.pickLocation({ purpose: 'nearby-pickup', location });
+      if (!result || result.pendingPlugin || !this.isCurrentPickupRequest(request)) return;
+      this.applyPoint('nearby-pickup', result);
+    } catch (err) {
+      if (this._originRequest === request) error(err);
     }
   },
 
@@ -172,7 +253,18 @@ const page = base({
   applyPoint(purpose, location) {
     const w = location.coordinateSystem === 'WGS84' ? location : coords.gcj02ToWgs84(location.latitude, location.longitude);
     const point = { name: location.name || location.address, latitude: w.latitude, longitude: w.longitude };
-    if (purpose === 'waypoint') {
+    if (purpose === 'origin' || purpose === 'nearby-pickup') {
+      coords.point(point.latitude, point.longitude);
+      if (purpose === 'nearby-pickup') {
+        if (!this._pickupAnchor || !this._originRequest || this.data.busy) return;
+        const distance = distanceMeters(this._pickupAnchor, point);
+        if (distance <= 500) {
+          this._manualPickup = { ...point, distance, source: '地图选点' };
+          return this.usePickup(point);
+        }
+      }
+      this.resetPickup(point);
+    } else if (purpose === 'waypoint') {
       if (this.data.waypoints.length >= 2) return error(new Error('最多添加2个途经点'));
       this.setData({ waypoints: this.data.waypoints.concat([point]) });
     } else {
@@ -301,12 +393,11 @@ page.onShow = function() {
   if (repeat) {
     getApp().globalData.repeatOrder = null;
     this.setData({
-      origin: repeat.origin,
       destination: repeat.destination,
       waypoints: [],
       kind: 'STANDARD'
     });
-    this.drawMap();
+    this.applyPoint('origin', { ...repeat.origin, coordinateSystem: 'WGS84' });
   }
 
   const local = getApp().globalData.selectedPlace;
