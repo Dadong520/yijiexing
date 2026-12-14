@@ -90,6 +90,9 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
   var dLat by rememberSaveable { mutableStateOf("") }
   var dLng by rememberSaveable { mutableStateOf("") }
   var oMetadata by rememberSaveable { mutableStateOf("") }
+  var initialPickup by rememberSaveable { mutableStateOf<List<String>?>(null) }
+  var suggestedPickup by rememberSaveable { mutableStateOf<List<String>?>(null) }
+  fun pickupFields() = listOf(origin, oLat, oLng, oMetadata)
   var originTouched by rememberSaveable { mutableStateOf(false) }
   var originFromGps by rememberSaveable { mutableStateOf(false) }
   var dMetadata by rememberSaveable { mutableStateOf("") }
@@ -183,6 +186,8 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
   // "重新定位": drop the current pickup and wait for a newer phone fix; the passenger can still pick
   // one by hand at any time, and a later manual choice is never overwritten.
   fun relocate() {
+    initialPickup = null
+    suggestedPickup = null
     gpsFloor = maxOf(gpsFloor, PickupFix.parse(gpsFix)?.time ?: 0L, position?.time ?: 0L)
     originTouched = false
     originFromGps = false
@@ -194,6 +199,23 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
     gpsNamed = false
     gpsGeneration++
   }
+  val currentPickup = pickupFields()
+  val pickupAnchor = if (currentPickup == suggestedPickup) initialPickup ?: currentPickup else currentPickup
+  val lookupPickup = remember(pickupAnchor) {
+    (PlaceSelection.resolve(pickupAnchor[0], pickupAnchor[1], pickupAnchor[2]) as? PlaceResolution.Ready)?.place
+  }
+  fun setPickup(fields: List<String>) {
+    originTouched = true
+    originFromGps = false
+    gpsGeneration++
+    origin = fields[0]
+    oLat = fields[1]
+    oLng = fields[2]
+    oMetadata = fields[3]
+    returnShield.arm()
+  }
+  fun canChoosePickup() = returnShield.allows() && !busy && !submitting && editor.isBlank() &&
+    store.state.value.optJSONObject("passenger")?.text("id") == owner && pickupFields() == currentPickup
   val tripKm = PassengerPickupDefaults.straightTripKm(oLat, oLng, dLat, dLng)
   val tripTooFar = PassengerPickupDefaults.tripTooFar(tripKm)
   val serviceCity = state.optJSONObject("passenger")?.text("cityName", "宜昌市").orEmpty()
@@ -442,6 +464,8 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(enabled = swapEnabled, role = Role.Button, onClickLabel = "交换起终点") {
                   if (returnShield.allows() && routePointReady(origin, oLat, oLng) && routePointReady(destination, dLat, dLng)) {
+                    initialPickup = null
+                    suggestedPickup = null
                     originTouched = true
                     val address = origin
                     origin = destination
@@ -507,6 +531,30 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
                   placeholder = origin.isBlank(),
                   pinKind = RoutePinKind.ORIGIN,
                 ) { openEditor("origin") }
+              }
+              if (lookupPickup != null && owner.isNotBlank() && active == null && enabledKinds.isNotEmpty() && editor.isBlank()) {
+                PickupSuggestionPanel(
+                  owner = owner, origin = lookupPickup, amapKey = amapKey,
+                  saved = state.rows("favorites") + state.rows("historicalLocations"),
+                  selected = currentPickup.take(3).takeIf { currentPickup == suggestedPickup },
+                  enabled = !busy && !submitting && !returnShield.active,
+                  onPick = { point ->
+                    if (canChoosePickup()) {
+                      val fields = listOf(point.name, point.latitude.toString(), point.longitude.toString(), point.metadata?.toString().orEmpty())
+                      initialPickup = pickupAnchor
+                      suggestedPickup = fields
+                      setPickup(fields)
+                    }
+                  },
+                  onOriginal = {
+                    if (canChoosePickup()) {
+                      suggestedPickup = null
+                      initialPickup = null
+                      setPickup(pickupAnchor)
+                    }
+                  },
+                  onMap = { if (canChoosePickup()) openEditor("origin") },
+                )
               }
               if (stops.isNotEmpty()) {
                 Box(
@@ -812,6 +860,8 @@ private fun PassengerBookingDraft(owner: String, state: JSONObject, store: Passe
       if (editor != target || currentOwner != owner) return@AddressDialog
       when (target) {
         "origin" -> {
+          initialPickup = null
+          suggestedPickup = null
           originTouched = true
           origin = name
           oLat = lat
