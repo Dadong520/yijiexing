@@ -59,4 +59,38 @@ class PickupSuggestionsTest {
       listOf(poi("青禾小区-南门", .001)), emptyList())
     assertEquals(PickupSuggestionSource.NEARBY, result.single().source)
   }
+  @Test fun mapEntranceRequiresActualDistinctCoordinatesAndSupportedVenue() {
+    val center = 30.69 to 111.31
+    val entrance = 30.691 to 111.31
+    fun label(type: String, point: Pair<Double, Double>?, detail: String = "") =
+      PickupSuggestionRules.entranceLabel("青禾商场", type, detail, center, point)
+    assertEquals("青禾商场 · 地图入口", label("060101", entrance))
+    assertEquals("青禾商场 · 地图入口", label("120302", entrance))
+    assertNull(label("060101", null))
+    assertNull(label("060101", center))
+    assertNull(label("060101", Double.NaN to 111.31))
+    assertNull(label("060101", 0.0 to 0.0))
+    assertNull(label("060101", 30.71 to 111.31))
+    assertNull(label("150900", entrance))
+    assertNull(label("060101", entrance, "地下车库"))
+  }
+
+  @Test fun namedSubPoiAcceptsParenthesizedGateButRejectsParkingAndStores() {
+    val venue = "青禾商场"
+    assertEquals("青禾商场（东门）", PickupSuggestionRules.namedChildLabel(venue, "青禾商场（东门）", "", "", ""))
+    assertEquals("青禾商场 · 西门", PickupSuggestionRules.namedChildLabel(venue, "青禾商场", "西门", "", ""))
+    assertNull(PickupSuggestionRules.namedChildLabel(venue, "青禾商场（东门便利店）", "东门", "", ""))
+    assertNull(PickupSuggestionRules.namedChildLabel(venue, "青禾商场（西门）", "", "停车场", ""))
+    assertNull(PickupSuggestionRules.namedChildLabel(venue, "青禾商场（楼层入口）", "", "", ""))
+  }
+
+  @Test fun namedDoorWinsOverCoincidentGenericEntranceAndOtherVenueStaysNearby() {
+    val own = origin.copy(name = "青禾商场")
+    val generic = poi("青禾商场 · 地图入口", .001).copy(venueName = own.name, isMapEntrance = true)
+    val named = poi("青禾商场（东门）", .00105).copy(venueName = own.name)
+    val other = poi("槐安商场 · 地图入口", .0002).copy(venueName = "槐安商场", isMapEntrance = true)
+    val result = PickupSuggestionRules.rank(own, listOf(generic, named, other), emptyList())
+    assertEquals(listOf(named.place, other.place), result.map { it.place })
+    assertEquals(listOf(PickupSuggestionSource.SAME_PLACE, PickupSuggestionSource.NEARBY), result.map { it.source })
+  }
 }

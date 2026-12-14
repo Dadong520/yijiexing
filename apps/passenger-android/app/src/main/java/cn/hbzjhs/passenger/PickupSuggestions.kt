@@ -4,7 +4,13 @@ import org.json.JSONObject
 
 internal enum class PickupSuggestionSource { SAME_PLACE, NEARBY, SAVED }
 internal data class PickupSuggestion(val place: PickedPlace, val meters: Int, val source: PickupSuggestionSource)
-internal data class NearbyPickupPoint(val place: PickedPlace, val category: String, val address: String)
+internal data class NearbyPickupPoint(
+  val place: PickedPlace,
+  val category: String,
+  val address: String,
+  val venueName: String? = null,
+  val isMapEntrance: Boolean = false,
+)
 
 internal object PickupSuggestionRules {
   const val RADIUS_METERS = 600
@@ -22,10 +28,10 @@ internal object PickupSuggestionRules {
     val suffix = gate.find(title) ?: pickup.find(title)
     return if (suffix != null && suffix.range.first >= 3) title.substring(0, suffix.range.first).trim() else title
   }
-  private fun sameVenue(origin: String, candidate: String): Boolean {
-    val name = venue(candidate)
+  private fun sameVenue(origin: String, candidate: NearbyPickupPoint): Boolean {
+    val name = candidate.venueName ?: venue(candidate.place.name)
     val selected = venue(origin)
-    if (name.length < 3 || !facility.containsMatchIn(name)) return false
+    if (name.length < 3 || (candidate.venueName == null && !facility.containsMatchIn(name))) return false
     if (selected == name) return true
     // GPS reverse-geocoded addresses may prefix city/district or suffix a unit number.
     // Require the full named facility, never a shared brand prefix or a generic gate name.
@@ -35,9 +41,41 @@ internal object PickupSuggestionRules {
     return prefix.isEmpty() || listOf("市", "区", "县", "镇", "乡", "街道").any { prefix.endsWith(it) }
   }
 
+  private fun unsuitable(name: String, category: String, address: String): Boolean =
+    excluded.containsMatchIn("$name $category $address") || dropoffOnly.containsMatchIn("$name $address")
+
+  private fun hasGateName(name: String): Boolean =
+    gate.containsMatchIn(name.trim().trimEnd('）', ')'))
+
+  fun entranceLabel(
+    name: String, category: String, address: String,
+    center: Pair<Double, Double>?, entrance: Pair<Double, Double>?,
+  ): String? {
+    val types = category.split('|', ';', '；').map(String::trim)
+    val venueType = types.any {
+      it == "060101" || it.startsWith("1203") ||
+        it in setOf("购物中心", "商场", "住宅区", "住宅小区", "别墅")
+    }
+    if (!venueType || unsuitable(name, category, address) || center == null || entrance == null) return null
+    if (listOf(center, entrance).any {
+        PlaceSelection.coordinate(it.first, true) == null || PlaceSelection.coordinate(it.second, false) == null
+      }) return null
+    val separation = PlaceSelection.distanceMeters(center.first, center.second, entrance.first, entrance.second)
+    if (separation < 5.0 || separation > RADIUS_METERS) return null
+    val venueName = name.trim()
+    if (venueName.length < 2) return null
+    return venueName.take(94) + " · 地图入口"
+  }
+
+  fun namedChildLabel(venueName: String, title: String, subName: String, category: String, address: String): String? {
+    if (unsuitable("$venueName $title $subName", category, address)) return null
+    val namedGate = listOf(title, subName).map(String::trim).firstOrNull { hasGateName(it) } ?: return null
+    return if (namedGate.startsWith(venueName)) namedGate else "$venueName · $namedGate"
+  }
+
   fun providerNameAllowed(name: String, category: String, address: String): Boolean {
-    if (excluded.containsMatchIn("$name $category $address") || dropoffOnly.containsMatchIn(name)) return false
-    val marked = pickup.containsMatchIn(name) || gate.containsMatchIn(name)
+    if (unsuitable(name, category, address)) return false
+    val marked = pickup.containsMatchIn(name) || hasGateName(name)
     val gateCategory = category.split('|', ';', '；').any {
       val type = it.trim()
       type.startsWith("9910") || type.startsWith("9914") || type in setOf("建筑物门", "临街院门", "建筑物正门", "临街院正门")
@@ -54,9 +92,14 @@ internal object PickupSuggestionRules {
       val meters = distance(origin, place)
       return if (meters in 5.0..RADIUS_METERS.toDouble()) PickupSuggestion(place, meters.toInt(), source) else null
     }
+    val named = provider.filter { !it.isMapEntrance && providerNameAllowed(it.place.name, it.category, it.address) }
     val places = provider.mapNotNull {
       if (!providerNameAllowed(it.place.name, it.category, it.address)) return@mapNotNull null
-      suggestion(it.place, if (sameVenue(origin.name, it.place.name)) PickupSuggestionSource.SAME_PLACE else PickupSuggestionSource.NEARBY)
+      if (it.isMapEntrance && named.any { point ->
+          point.venueName == it.venueName && distance(point.place, it.place) < DUPLICATE_METERS &&
+            suggestion(point.place, PickupSuggestionSource.NEARBY) != null
+        }) return@mapNotNull null
+      suggestion(it.place, if (sameVenue(origin.name, it)) PickupSuggestionSource.SAME_PLACE else PickupSuggestionSource.NEARBY)
     }.ifEmpty {
       saved.mapNotNull {
         val place = (PlaceSelection.resolveRow(it) as? PlaceResolution.Ready)?.place ?: return@mapNotNull null
