@@ -4,6 +4,7 @@ import android.content.Context
 import android.location.Geocoder
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import com.amap.api.services.core.AMapException
@@ -65,3 +66,62 @@ suspend fun reverseAmapAddress(context: Context, latitude: Double, longitude: Do
     throw IllegalStateException("高德地图选点暂不可用（服务代码 ${e.errorCode}），请稍后重试")
   }
 }
+
+/** Uses the existing consent, SDK key and conversion path. Each result keeps the provider's actual point. */
+@Suppress("DEPRECATION")
+internal suspend fun searchNearbyPickupPoints(context: Context, origin: PickedPlace): List<NearbyPickupPoint> =
+  withContext(Dispatchers.IO) {
+    AmapRuntime.prepare(context)
+    val center = amapForward(context, origin.latitude, origin.longitude)
+    val app = context.applicationContext
+    buildList {
+      for ((keyword, category) in listOf("" to "060101|120300", "上车点" to "")) {
+        coroutineContext.ensureActive()
+        val pois = try {
+          val query = PoiSearch.Query(keyword, category, "").apply {
+            pageSize = 20
+            pageNum = 0
+            if (keyword.isEmpty()) {
+              requireSubPois(true)
+              extensions = "all"
+            }
+          }
+          PoiSearch(app, query).apply {
+            setBound(PoiSearch.SearchBound(LatLonPoint(center.latitude, center.longitude), PickupSuggestionRules.RADIUS_METERS))
+          }.searchPOI()?.pois.orEmpty()
+        } catch (_: AMapException) {
+          continue // A failed category must not discard successful categories.
+        }
+        for (poi in pois) {
+          coroutineContext.ensureActive()
+          val name = poi.title?.trim().orEmpty()
+          val types = "${poi.typeCode.orEmpty()}|${poi.typeDes.orEmpty()}"
+          val address = poi.snippet.orEmpty()
+          fun addPoint(label: String, raw: LatLonPoint?, type: String, detail: String, venue: String? = null, isEntrance: Boolean = false) {
+            if (raw == null) return
+            val point = runCatching { normalizeAmapPoint(context, raw.latitude, raw.longitude) }.getOrNull() ?: return
+            add(NearbyPickupPoint(PickedPlace(label.take(100), point.latitude, point.longitude, point.metadata),
+              type, detail, venue, isEntrance))
+          }
+          if (keyword.isNotEmpty()) {
+            if (name.length >= 2 && PickupSuggestionRules.providerNameAllowed(name, types, address)) {
+              addPoint(name, poi.latLonPoint, types, address)
+            }
+            continue
+          }
+          val entry = poi.enter
+          val label = PickupSuggestionRules.entranceLabel(name, types, address,
+            poi.latLonPoint?.let { it.latitude to it.longitude }, entry?.let { it.latitude to it.longitude })
+          if (label != null) addPoint(label, entry, types, address, venue = name, isEntrance = true)
+          if (name.length < 2) continue
+          poi.subPois.orEmpty().take(12).forEach { child ->
+            coroutineContext.ensureActive()
+            val type = child.subTypeDes.orEmpty()
+            val detail = listOf(address, child.snippet.orEmpty()).joinToString(" ")
+            val childLabel = PickupSuggestionRules.namedChildLabel(name, child.title.orEmpty(), child.subName.orEmpty(), type, detail)
+            if (childLabel != null) addPoint(childLabel, child.latLonPoint, type, detail, venue = name)
+          }
+        }
+      }
+    }
+  }
