@@ -2,6 +2,7 @@
 const shared = require('../shared');
 const { base, store, coords, error } = shared;
 const picker = require('../../lib/map-picker');
+const { currentSession, sameSession } = require('../../lib/session');
 const { recommendations, distanceMeters } = require('../../lib/pickup-points');
 const avatarLib = (shared && shared.avatar && typeof shared.avatar.loadAvatar === 'function')
   ? shared.avatar
@@ -113,11 +114,14 @@ const page = base({
   },
 
   syncState(s) {
-    const session = avatarLib && avatarLib.currentSession(store);
-    if (this._pickupSession && !avatarLib.sameSession(this._pickupSession, session)) {
-      this._originRequest = null;
+    const session = currentSession(store);
+    if (this._pickupSession && !sameSession(this._pickupSession, session)) {
+      this._mapRequest = null;
       // A guest may select an origin before logging in. Private suggestions stay with their owner.
-      if (this._pickupSession.authenticated) this.resetPickup(null);
+      if (this._pickupSession.authenticated) {
+        this.resetPickup(null);
+        this.setData({ destination: null, waypoints: [], riderId: '', remark: '', draftRemark: '', editingRemark: false });
+      }
     }
     this._pickupSession = session;
     this.refreshPickupOptions(s);
@@ -152,26 +156,33 @@ const page = base({
   async choosePoint(e) {
     const purpose = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.purpose;
     if (!['origin', 'destination', 'waypoint'].includes(purpose)) return;
-    const request = {};
-    if (purpose === 'origin') this._originRequest = request;
+    return this.openMapPicker(purpose);
+  },
+
+  async openMapPicker(purpose, location) {
+    if (this._openingMap) return;
+    this._openingMap = true;
+    const request = { session: currentSession(store), purpose };
+    this._mapRequest = request;
     try {
-      const picked = await picker.pickLocation({ purpose });
-      if (purpose === 'origin' && !this.isCurrentPickupRequest(request)) return;
-      if (picked && !picked.pendingPlugin) {
-        this.applyPoint(purpose, picked);
-      }
+      const picked = await picker.pickLocation({ purpose, location });
+      if (!picked?.pendingPlugin) this.finishMapPick(request, picked);
     } catch (err) {
-      error(err);
+      if (sameSession(request.session, currentSession(store))) error(err);
+    } finally {
+      this._openingMap = false;
     }
   },
 
-  isCurrentPickupRequest(request) {
-    if (this._originRequest !== request) return false;
-    return !this._pickupSession || avatarLib.sameSession(this._pickupSession, avatarLib.currentSession(store));
+  finishMapPick(request, result) {
+    if (!request || this._mapRequest !== request) return;
+    this._mapRequest = null;
+    if (!result || !sameSession(request.session, currentSession(store))) return;
+    this.applyPoint(request.purpose, result);
   },
 
   resetPickup(point) {
-    this._originRequest = null;
+    this._mapRequest = null;
     this._pickupAnchor = point;
     this._manualPickup = null;
     this.setData({ origin: point, pickupChanged: false, pickupOptions: [],
@@ -209,26 +220,17 @@ const page = base({
   },
 
   usePickup(point) {
-    this._originRequest = null;
+    this._mapRequest = null;
     const { name, latitude, longitude } = point;
     this.setData({ origin: { name, latitude, longitude }, pickupChanged: point !== this._pickupAnchor });
     this.refreshPickupOptions(this.data.state || {});
     this.drawMap();
   },
 
-  async pickNearby() {
+  pickNearby() {
     const anchor = this._pickupAnchor;
     if (!anchor || this.data.busy) return;
-    const request = {};
-    this._originRequest = request;
-    try {
-      const location = coords.wgs84ToGcj02(anchor.latitude, anchor.longitude);
-      const result = await picker.pickLocation({ purpose: 'nearby-pickup', location });
-      if (!result || result.pendingPlugin || !this.isCurrentPickupRequest(request)) return;
-      this.applyPoint('nearby-pickup', result);
-    } catch (err) {
-      if (this._originRequest === request) error(err);
-    }
+    return this.openMapPicker('nearby-pickup', coords.wgs84ToGcj02(anchor.latitude, anchor.longitude));
   },
 
   editRemark() {
@@ -256,12 +258,11 @@ const page = base({
     if (purpose === 'origin' || purpose === 'nearby-pickup') {
       coords.point(point.latitude, point.longitude);
       if (purpose === 'nearby-pickup') {
-        if (!this._pickupAnchor || !this._originRequest || this.data.busy) return;
+        if (!this._pickupAnchor || this.data.busy) return;
         const distance = distanceMeters(this._pickupAnchor, point);
-        if (distance <= 500) {
-          this._manualPickup = { ...point, distance, source: '地图选点' };
-          return this.usePickup(point);
-        }
+        if (distance > 500) return error(new Error('请在起点 500 米内选门口，换起点请点起点栏'));
+        this._manualPickup = { ...point, distance, source: '地图选点' };
+        return this.usePickup(point);
       }
       this.resetPickup(point);
     } else if (purpose === 'waypoint') {
@@ -387,11 +388,14 @@ page.onShow = function() {
   } catch (e) {
     error(e);
   }
-  if (picked) this.applyPoint(picked.purpose, picked.location);
+  if (picked && this._mapRequest?.purpose === picked.purpose) {
+    this.finishMapPick(this._mapRequest, picked.location);
+  }
 
   const repeat = getApp().globalData.repeatOrder;
-  if (repeat) {
-    getApp().globalData.repeatOrder = null;
+  getApp().globalData.repeatOrder = null;
+  const session = currentSession(store);
+  if (repeat && sameSession(repeat.session, session)) {
     this.setData({
       destination: repeat.destination,
       waypoints: [],
@@ -401,8 +405,8 @@ page.onShow = function() {
   }
 
   const local = getApp().globalData.selectedPlace;
-  if (local) {
-    getApp().globalData.selectedPlace = null;
+  getApp().globalData.selectedPlace = null;
+  if (local && sameSession(local.session, session) && ['origin', 'waypoint', 'destination'].includes(local.purpose)) {
     this.applyPoint(local.purpose, local.location);
   }
 };

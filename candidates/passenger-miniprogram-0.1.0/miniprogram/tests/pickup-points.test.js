@@ -55,7 +55,7 @@ function load() {
   page.act = async (name, data) => { payload = data; };
   page.setData({state,authenticated:true});
   page.syncState(state);
-  return { page, globalData, choose: () => native, payload: () => payload,
+  return { page, globalData, session: () => require('../lib/session').currentSession(shared.store), choose: () => native, payload: () => payload,
     switchAccount() { snapshot = {authenticated:true,sessionEpoch:2,data:{passenger:{id:'B'}}};
       page.data.state = snapshot.data; page.syncState(snapshot.data); } };
 }
@@ -67,7 +67,7 @@ function tap(page, index) {
 test('common points and repeat booking keep original until selected, send exact WGS84 and restore', async () => {
   const h = load();
   const page = h.page;
-  h.globalData.selectedPlace = {purpose:'origin',location:plaza};
+  h.globalData.selectedPlace = {session:h.session(),purpose:'origin',location:plaza};
   page.onShow();
   assert.equal(page.data.pickupOptions.length, 2);
   assert.equal(page.data.origin.name, plaza.name);
@@ -83,7 +83,7 @@ test('common points and repeat booking keep original until selected, send exact 
   assert.equal(h.payload().destination, '终点');
   page.selectPickup(tap(page, -1));
   assert.equal(page.data.origin.name, plaza.name);
-  h.globalData.repeatOrder = {origin:plaza, destination:page.data.destination};
+  h.globalData.repeatOrder = {session:h.session(),origin:plaza, destination:page.data.destination};
   page.onShow();
   assert.equal(page.data.pickupOptions[0].name, west.address);
 });
@@ -92,6 +92,7 @@ test('centered native map uses GCJ02, preserves cancellation, ignores stale call
   const h = load(), page = h.page;
   const map = coords.wgs84ToGcj02(plaza.latitude,plaza.longitude);
   const pick = page.choosePoint({ currentTarget:{dataset:{purpose:'origin'}} });
+  await page.choosePoint({ currentTarget:{dataset:{purpose:'origin'}} });
   h.choose().success({...map, name:plaza.name});
   await pick;
   const cancel = page.pickNearby();
@@ -117,4 +118,31 @@ test('centered native map uses GCJ02, preserves cancellation, ignores stale call
   await late;
   assert.equal(page.data.origin,null);
   assert.equal(page.data.pickupOptions.length,0);
+});
+
+test('pending place and repeat-order transfers are consumed only by their original login', () => {
+  const h = load();
+  h.globalData.selectedPlace = {session:h.session(),purpose:'origin',location:plaza};
+  h.globalData.repeatOrder = {session:h.session(),origin:plaza,destination:east};
+  h.switchAccount();
+  h.page.onShow();
+  assert.equal(h.page.data.origin, null);
+  assert.equal(h.page.data.destination, null);
+  assert.equal(h.globalData.selectedPlace, null);
+  assert.equal(h.globalData.repeatOrder, null);
+  h.globalData.selectedPlace = {session:{...h.session(),epoch:0},purpose:'origin',location:plaza};
+  h.page.onShow();
+  assert.equal(h.page.data.origin, null);
+});
+
+test('faraway manual selection keeps the previous pickup and its restore action', async () => {
+  const h = load();
+  h.page.applyPoint('origin',plaza);
+  h.page.selectPickup(tap(h.page, 0));
+  const result = h.page.pickNearby();
+  h.choose().success({name:'远处东门',...coords.wgs84ToGcj02(30.73,111.3)});
+  await assert.rejects(result, /500 米/);
+  assert.equal(h.page.data.origin.name, west.address);
+  h.page.selectPickup(tap(h.page,-1));
+  assert.equal(h.page.data.origin.name, plaza.name);
 });
