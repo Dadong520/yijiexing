@@ -1,1 +1,104 @@
-<view class="notice">独立体验环境 · 短信、支付与退款均为模拟</view><view wx:if="{{error}}" class="error">{{error}}</view><view wx:for="{{pending}}" wx:key="requestId" class="notice">{{item.actionText}} · {{item.statusText}}<button size="mini" data-id="{{item.requestId}}" bindtap="retry">原请求重试</button></view><view class="page"><view class="title">{{purpose?'选择地点':'常用地址'}}</view><view class="card"><view class="subtitle">常用地址</view><view class="empty" wx:if="{{!state.favorites.length}}">暂无常用地址</view><view wx:for="{{state.favorites}}" wx:key="id" class="row"><view data-source="favorites" data-index="{{index}}" bindtap="select">{{item.label}} · {{item.address}}</view><button wx:if="{{!purpose}}" size="mini" data-id="{{item.id}}" bindtap="remove">删除</button></view></view><view class="card"><view class="subtitle">历史地点</view><view class="menu"><view wx:for="{{state.historicalLocations}}" wx:key="index" data-source="history" data-index="{{index}}" bindtap="select">{{item.address}} ›</view></view></view><view class="card"><view class="subtitle">体验地点</view><view class="muted">以下为固定体验坐标，不是您的真实位置。</view><view class="menu"><view wx:for="{{experiences}}" wx:key="index" data-source="experiences" data-index="{{index}}" bindtap="select">{{item.address}} ›</view></view></view><view class="card"><view class="subtitle">{{purpose?'手填已知地点':'添加常用地址'}}</view><button bindtap="choose">地图选点</button><input wx:if="{{!purpose}}" placeholder="标签，如家 / 公司" data-field="label" value="{{label}}" bindinput="input"/><input placeholder="地址名称" data-field="address" value="{{address}}" bindinput="input"/><input type="digit" placeholder="已知 WGS84 纬度" data-field="latitude" value="{{latitude}}" bindinput="input"/><input type="digit" placeholder="已知 WGS84 经度" data-field="longitude" value="{{longitude}}" bindinput="input"/><view class="muted">手填仅适用于您已知准确坐标的地点；不自动推断定位。</view><button class="primary" bindtap="save" disabled="{{busy}}">{{purpose?'使用此地点':'保存地址'}}</button></view></view>
+<view class="page places-page {{purpose && selectedPoint ? 'has-confirm-dock' : ''}}">
+  <view class="page-header-row">
+    <view class="title">{{purpose ? '选择地点' : '常用地址'}}</view>
+    <button wx:if="{{!purpose}}" class="header-add-btn" bindtap="openAddModal">+ 添加常用地址</button>
+    <button wx:else class="header-manual-btn" bindtap="openManualModal">手填坐标</button>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:for="{{pending}}" wx:key="requestId" class="notice">
+    {{item.actionText}} · {{item.statusText}}<button size="mini" data-id="{{item.requestId}}" bindtap="retry">原请求重试</button>
+  </view>
+  <block wx:if="{{purpose}}">
+    <map class="place-map" latitude="{{mapLat}}" longitude="{{mapLng}}" markers="{{mapMarkers}}" scale="14" show-location="{{false}}" bindtap="onMapTap" />
+    <view class="places-hint">点击上方地图或使用微信地图搜索选点，也可直接点选下方常用地点</view>
+    <view class="card search-card">
+      <input class="search-input" placeholder="搜索常用、历史或体验地点" value="{{query}}" bindinput="search" />
+      <button class="map-pick-btn" bindtap="choose">打开地图搜索与选点</button>
+    </view>
+  </block>
+  <view class="subtitle section-heading">常用地址</view>
+  <view wx:if="{{!favoriteRows.length}}" class="empty-state-box">
+    <image class="empty-illustration" src="/assets/empty/empty-list.png" mode="aspectFit" />
+    <view class="empty-state-title">{{query ? '暂无匹配的常用地址' : '暂未保存常用地址'}}</view>
+    <view class="empty-state-sub">{{purpose ? '可在上方搜索地图或选择体验地点' : '点击右上角“+ 添加常用地址”设置家或公司地址'}}</view>
+  </view>
+  <view wx:for="{{favoriteRows}}" wx:key="id" class="card place-card">
+    <view class="place-main" data-source="favorites" data-index="{{index}}" bindtap="select">
+      <view class="place-label">{{item.label || '常用地址'}}</view>
+      <view class="place-address">{{item.address}}</view>
+    </view>
+    <view wx:if="{{!purpose}}" class="place-actions">
+      <button size="mini" class="place-edit-btn" data-id="{{item.id}}" bindtap="editFavorite">编辑</button>
+      <button size="mini" class="place-del-btn" data-id="{{item.id}}" bindtap="remove">删除</button>
+    </view>
+  </view>
+  <view wx:if="{{purpose}}">
+    <view class="subtitle section-heading">历史地点</view>
+    <view wx:if="{{!historyRows.length}}" class="muted">暂无历史地点记录</view>
+    <view wx:for="{{historyRows}}" wx:key="index" class="card place-address" data-source="history" data-index="{{index}}" bindtap="select">{{item.address}} ›</view>
+    <view class="subtitle section-heading">体验地点</view>
+    <view class="muted">固定体验坐标</view>
+    <view wx:for="{{experienceRows}}" wx:key="index" class="card place-address" data-source="experiences" data-index="{{index}}" bindtap="select">{{item.address}} ›</view>
+  </view>
+</view>
+
+<view wx:if="{{purpose && selectedPoint}}" class="confirm-dock">
+  <view class="confirm-dock-info">
+    <view class="confirm-dock-head">
+      <text class="confirm-dock-tag">已选地图地点</text>
+      <text class="confirm-dock-clear" bindtap="clearSelectedPoint">重新选择</text>
+    </view>
+    <view class="confirm-dock-address">{{selectedPoint.address}}</view>
+  </view>
+  <button class="confirm-dock-btn" bindtap="confirmSelectedPoint" disabled="{{busy}}">确认使用此地点</button>
+</view>
+
+<view wx:if="{{!purpose && showAddModal}}" class="uni-modal-mask">
+  <view class="uni-modal-card">
+    <view class="uni-modal-header">
+      <view class="uni-modal-title">{{editId ? '编辑常用地址' : '添加常用地址'}}</view>
+      <view class="uni-modal-badge">家 / 公司</view>
+    </view>
+    <view class="uni-modal-body">
+      <button class="modal-map-btn" bindtap="choose">在地图搜索并选择位置</button>
+      <view wx:if="{{address && latitude && longitude}}" class="picked-summary">
+        <text class="picked-badge">已选位置</text>
+        <text class="picked-text">{{mapPickedName || address}}</text>
+      </view>
+      <text class="uni-field-label">快捷标签</text>
+      <view class="quick-label-row">
+        <view class="quick-label-chip {{label === '家' ? 'active' : ''}}" data-label="家" bindtap="pickQuickLabel">家</view>
+        <view class="quick-label-chip {{label === '公司' ? 'active' : ''}}" data-label="公司" bindtap="pickQuickLabel">公司</view>
+        <view class="quick-label-chip {{label === '常用地址' ? 'active' : ''}}" data-label="常用地址" bindtap="pickQuickLabel">常用地址</view>
+      </view>
+      <input placeholder="自定义标签（如：家、公司）" data-field="label" value="{{label}}" bindinput="input" />
+      <input placeholder="地址名称" data-field="address" value="{{address}}" bindinput="input" />
+      <view class="coord-row">
+        <input class="coord-input" type="digit" placeholder="WGS84 纬度" data-field="latitude" value="{{latitude}}" bindinput="input" />
+        <input class="coord-input" type="digit" placeholder="WGS84 经度" data-field="longitude" value="{{longitude}}" bindinput="input" />
+      </view>
+    </view>
+    <view class="uni-modal-footer">
+      <button class="uni-btn-cancel" bindtap="closeAddModal">取消</button>
+      <button class="uni-btn-primary" bindtap="save" disabled="{{busy}}">确认保存地址</button>
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{purpose && showManualModal}}" class="uni-modal-mask">
+  <view class="uni-modal-card">
+    <view class="uni-modal-header">
+      <view class="uni-modal-title">手填已知地点</view>
+      <view class="uni-modal-badge">WGS84</view>
+    </view>
+    <view class="uni-modal-body">
+      <input placeholder="地址名称" data-field="address" value="{{address}}" bindinput="input" />
+      <input type="digit" placeholder="已知 WGS84 纬度" data-field="latitude" value="{{latitude}}" bindinput="input" />
+      <input type="digit" placeholder="已知 WGS84 经度" data-field="longitude" value="{{longitude}}" bindinput="input" />
+    </view>
+    <view class="uni-modal-footer">
+      <button class="uni-btn-cancel" bindtap="closeManualModal">取消</button>
+      <button class="uni-btn-primary" bindtap="save" disabled="{{busy}}">确认使用此地点</button>
+    </view>
+  </view>
+</view>

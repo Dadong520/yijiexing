@@ -4,7 +4,7 @@ function cents(value) {if (!Number.isSafeInteger(value)||value<0) throw new Erro
 function money(value) {return (cents(value)/100).toFixed(2);}
 function parseMoney(value) {if(typeof value!=='string'||!/^\d+(?:\.\d{1,2})?$/.test(value.trim())) throw new Error('请输入最多两位小数的金额');const [a,b='']=value.trim().split('.');return cents(Number(a)*100+Number(b.padEnd(2,'0')));}
 const PAYMENT_STATUSES=Object.freeze({UNPAID:'尚未支付',SUCCESS:'模拟支付成功',FAILED:'模拟支付失败',PROCESSING:'模拟支付处理中',CANCELLED:'已取消模拟支付',REFUNDED:'已模拟退款'});
-const FARE_SOURCES=Object.freeze({PENDING_DESTINATION:'待补充目的地后确定',DEMO_ESTIMATE:'独立体验估价',DRIVER_NEGOTIATED:'司机议价报价',ADMIN_SIMULATED_ADJUSTMENT:'后台调整后的体验费用'});
+const FARE_SOURCES=Object.freeze({PENDING_DESTINATION:'待补充目的地后确定',DEMO_ESTIMATE:'独立体验估价',METERED:'按实际定位里程计费',METER_FALLBACK_ESTIMATE:'按预估里程回退计费',DRIVER_NEGOTIATED:'司机议价报价',ADMIN_SIMULATED_ADJUSTMENT:'后台调整后的体验费用'});
 const NEGOTIATION_STATUSES=Object.freeze({OFFERED:'等待确认报价',DISPUTED:'已提出价格异议',ACCEPTED:'已接受报价'});
 const COMPLAINT_STATUSES=Object.freeze({PENDING:'等待处理',REPLIED:'已回复'});
 const KINDS=Object.freeze({STANDARD:'即时用车',RESERVED:'预约用车',BID:'司机竞价',NEGOTIATED:'线下议价',PHONE:'电话叫车'});

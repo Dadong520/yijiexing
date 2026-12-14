@@ -10,3 +10,24 @@ test('宜昌坐标往返、境外不变、缺失拒绝',()=>{const w={latitude:3
 test('整数分解析',()=>{assert.equal(pres.parseMoney('0.29'),29);assert.equal(pres.money(1001),'10.01');assert.throws(()=>pres.parseMoney('1.001'));assert.throws(()=>pres.money(1.5));});
 test('跨会话旧操作成功响应不得覆盖新乘客',async()=>{const f=fixture();await login(f);const action=f.store.action('favorite.add',{address:'宜昌'});const old=f.calls.at(-1);await login(f,'P2');old.resolve({passenger:{id:'P1'},orders:[]});await assert.rejects(action);assert.equal(f.store.snapshot().data.passenger.id,'P2');assert.equal(f.store.snapshot().pending.length,0);});
 test('新GET进行中收到旧401不得清除会话',async()=>{const f=fixture();await login(f);const a=f.store.refresh();const old=f.calls.at(-1);const b=f.store.refresh();old.reject(Object.assign(new Error('old'),{status:401}));await assert.rejects(a);assert.equal(f.store.snapshot().authenticated,true);f.calls.at(-1).resolve({orders:[]});await b;});
+
+test('read-only refresh keeps controls available and an in-flight mutation keeps them locked', async () => {
+  const f = fixture();
+  await login(f);
+  const refresh = f.store.refresh();
+  const read = f.calls.at(-1);
+  assert.equal(f.store.snapshot().refreshing, true);
+  assert.equal(f.store.snapshot().busy, false);
+  const action = f.store.action('order.remark', { id: 'test-order', remark: '体验' });
+  const write = f.calls.at(-1);
+  assert.equal(f.store.snapshot().busy, true);
+  await assert.rejects(f.store.action('order.remark', { id: 'test-order', remark: '体验' }), /操作正在确认/);
+  write.resolve({ orders: [{ id: 'test-order', remark: '体验' }] });
+  await action;
+  assert.equal(f.store.snapshot().busy, false);
+  assert.equal(f.store.snapshot().refreshing, true);
+  read.resolve({ orders: [{ id: 'test-order', remark: '旧数据' }] });
+  await refresh;
+  assert.equal(f.store.snapshot().refreshing, false);
+  assert.equal(f.store.snapshot().data.orders[0].remark, '体验');
+});

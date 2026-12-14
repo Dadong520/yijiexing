@@ -11,7 +11,7 @@ function createAnnouncementPresenter(){
   let active=false;
   return async function present({store,wx,isVisible}){
     const snapshot=store.snapshot(),owner=snapshot.data&&snapshot.data.passenger&&snapshot.data.passenger.id;
-    if(active||!isVisible()||!snapshot.authenticated||snapshot.busy||!owner||!wx||typeof wx.showModal!=='function')return;
+    if(active||!isVisible()||!snapshot.authenticated||snapshot.busy||snapshot.refreshing||!owner||!wx||typeof wx.showModal!=='function')return;
     const candidate=snapshot.data.operations&&snapshot.data.operations.announcements&&snapshot.data.operations.announcements[0];
     if(!candidate)return;
     active=true;

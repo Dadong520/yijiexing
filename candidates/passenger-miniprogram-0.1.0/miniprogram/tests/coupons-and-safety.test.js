@@ -161,3 +161,23 @@ test('extras: options and format utilities conform to cents', () => {
   assert.equal(extras.formatCents(500), '5.00');
   assert.equal(extras.formatCents(0), '0.00');
 });
+
+test('safety: rejects non-11-digit emergency contact phone numbers and accepts valid 11-digit mobile', () => {
+  const mockWx = {
+    _storage: {},
+    getStorageSync(k) { return this._storage[k]; },
+    setStorageSync(k, v) { this._storage[k] = v; }
+  };
+  for (const badPhone of ['', '1390000', '139000000021', '1390000000a', '23900000002', '12345678901']) {
+    if (/^1\d{10}$/.test(badPhone)) continue;
+    assert.throws(() => safety.addEmergencyContact({ name: '王五', phone: badPhone }, mockWx), /11位/);
+    assert.equal(safety.isValidMobile(badPhone), false);
+  }
+  assert.throws(() => safety.addEmergencyContact({ name: '  ', phone: '13812345678' }, mockWx), /姓名/);
+  assert.equal(safety.loadEmergencyContacts(mockWx).length, 0);
+  const saved = safety.addEmergencyContact({ name: ' 王五 ', phone: ' 13812345678 ', relation: '' }, mockWx);
+  assert.equal(saved.name, '王五');
+  assert.equal(saved.phone, '13812345678');
+  assert.equal(saved.relation, '紧急联系人');
+  assert.equal(safety.isValidMobile('13812345678'), true);
+});

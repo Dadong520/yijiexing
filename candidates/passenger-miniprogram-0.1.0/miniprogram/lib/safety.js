@@ -62,13 +62,23 @@ function saveEmergencyContacts(contacts, wxPlatform, accountKey) {
   } catch (_) {}
 }
 
+const MOBILE_RE = /^1\d{10}$/;
+
+function isValidMobile(phone) {
+  return MOBILE_RE.test(String(phone || '').trim());
+}
+
 function addEmergencyContact(contact, wxPlatform, accountKey) {
+  const name = String((contact && contact.name) || '').trim();
+  const phone = String((contact && contact.phone) || '').trim();
+  if (!name) throw new Error('请输入联系人姓名');
+  if (!isValidMobile(phone)) throw new Error('请输入正确的11位手机号码');
   const list = loadEmergencyContacts(wxPlatform, accountKey);
   const item = {
     id: 'SEC_' + Date.now(),
-    name: contact.name,
-    phone: contact.phone,
-    relation: contact.relation || '紧急联系人',
+    name,
+    phone,
+    relation: String((contact && contact.relation) || '').trim() || '紧急联系人',
     isEmergency: true
   };
   list.push(item);
@@ -93,6 +103,7 @@ function createEmergencyMessage(tripInfo, contactName) {
 module.exports = {
   DEFAULT_CONFIG,
   DEFAULT_CONTACTS,
+  isValidMobile,
   loadSafetyConfig,
   saveSafetyConfig,
   loadEmergencyContacts,

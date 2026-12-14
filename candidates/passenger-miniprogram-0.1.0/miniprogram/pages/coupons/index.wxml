@@ -56,9 +56,10 @@
       </view>
     </block>
 
-    <view wx:if="{{filteredCoupons.length === 0}}" class="empty-tip">
-      <text class="empty-icon">🎟️</text>
-      <text>暂无相关优惠券</text>
+    <view wx:if="{{filteredCoupons.length === 0}}" class="empty-state-box">
+      <image class="empty-illustration" src="/assets/empty/empty-coupon.png" mode="aspectFit" />
+      <view class="empty-state-title">暂无相关优惠券</view>
+      <view class="empty-state-sub">可切换上方状态标签或输入兑换码体验领券</view>
     </view>
   </view>
 </view>

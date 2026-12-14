@@ -26,6 +26,15 @@ scan(root)
 const config=require('../config/location')
 check(config.mode!=='plugin'||(config.key&&app.plugins&&app.plugins.chooseLocation),'Plugin mode must have config and app declaration')
 check(config.mode==='plugin'||!app.plugins,'Unconfigured developer project must not require an approved plugin')
-for(const item of app.tabBar.list)check(app.pages.includes(item.pagePath),'Unregistered tab route '+item.pagePath)
+for(const item of app.tabBar.list){
+  check(app.pages.includes(item.pagePath),'Unregistered tab route '+item.pagePath)
+  for(const iconKey of ['iconPath','selectedIconPath']){
+    if(item[iconKey]){
+      const iconFile=path.join(root,item[iconKey])
+      check(fs.existsSync(iconFile),'Missing tabBar '+iconKey+' '+item[iconKey])
+      if(fs.existsSync(iconFile))check(fs.statSync(iconFile).size<=40*1024,'TabBar icon exceeds 40KB: '+item[iconKey])
+    }
+  }
+}
 if(failures.length){console.error(failures.join('\n'));process.exitCode=1}
 else console.log(JSON.stringify({pages:app.pages.length,parsedJavaScript:jsCount,configuration:'PASS',wechatCompilation:'NOT_RUN_REQUIRES_DEVELOPER_TOOLS',appId:project.appid==='touristappid'?'NOT_CONFIGURED':'CONFIGURED'}))
