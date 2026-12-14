@@ -519,3 +519,67 @@ page {
   margin-top: 10rpx;
   line-height: 1.35;
 }
+
+.map-wrap.with-pickup {
+  min-height: 390rpx;
+}
+
+.pickup-panel {
+  margin: 0 0 6rpx 60rpx;
+  min-width: 0;
+}
+
+.pickup-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #526577;
+  font-size: 22rpx;
+}
+
+.pickup-map-link {
+  padding: 12rpx 4rpx 12rpx 10rpx;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #00796e;
+}
+
+.pickup-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.pickup-choice {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  vertical-align: top;
+  box-sizing: border-box;
+  min-height: 88rpx;
+  margin-right: 12rpx;
+  padding: 10rpx 18rpx;
+  border: 2rpx solid #c3ddd7;
+  border-radius: 16rpx;
+  background: #f5fbfa;
+  color: #125e55;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.pickup-choice.is-selected {
+  background: #00796e;
+  border-color: #00796e;
+  color: white;
+}
+
+.pickup-source {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  font-weight: 400;
+}
+
+.pickup-restore {
+  color: #334155;
+  background: white;
+  border-color: #cbd5e1;
+}

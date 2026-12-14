@@ -1,6 +1,7 @@
 'use strict';
-const { base, coords, error } = require('../shared');
+const { base, coords, error, store } = require('../shared');
 const picker = require('../../lib/map-picker');
+const { currentSession, sameSession } = require('../../lib/session');
 
 const experiences = [
   { address: '体验地点 · 宜昌东站', latitude: 30.6597, longitude: 111.3618 },
@@ -35,6 +36,7 @@ const page = base({
     showManualModal: false
   },
   onLoad(q) {
+    this._selectionSession = currentSession(store);
     const purpose = ['origin', 'destination', 'waypoint', 'order-destination'].includes(q.pick) ? q.pick : '';
     this.setData({ purpose });
   },
@@ -161,12 +163,15 @@ const page = base({
     if (!place) return;
     if (this.data.purpose) {
       if (this._delivering) return;
+      if (!sameSession(this._selectionSession, currentSession(store))) {
+        return error(new Error('账号已切换，请返回后重新选点'));
+      }
       const { latitude, longitude } = place;
       const name = place.address || place.name;
       if (!name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return error(new Error('该地点缺少有效坐标'));
       try { coords.point(latitude, longitude); } catch (e) { return error(e); }
       this._delivering = true;
-      getApp().globalData.selectedPlace = { purpose: this.data.purpose, location: { name, latitude, longitude, coordinateSystem: 'WGS84' } };
+      getApp().globalData.selectedPlace = { session: this._selectionSession, purpose: this.data.purpose, location: { name, latitude, longitude, coordinateSystem: 'WGS84' } };
       wx.navigateBack({ fail: () => {
         this._delivering = false;
         getApp().globalData.selectedPlace = null;

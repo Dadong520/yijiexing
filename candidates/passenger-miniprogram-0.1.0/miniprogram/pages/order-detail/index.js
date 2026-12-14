@@ -2,6 +2,7 @@
 const shared = require('../shared');
 const { base, store, present, coords, error, modal, decorate } = shared;
 const picker = require('../../lib/map-picker');
+const { currentSession, sameSession } = require('../../lib/session');
 
 const loadEmergencyContacts = (shared.safety && typeof shared.safety.loadEmergencyContacts === 'function')
   ? shared.safety.loadEmergencyContacts
@@ -54,6 +55,7 @@ const page = base({
     catch(e) { error(e); }
   },
   syncState(s) {
+    this._orderSession = currentSession(store);
     const raw = (s.orders || []).find(o => o.id === this.data.id);
     if (!raw) {
       this.setData({ order: null });
@@ -417,7 +419,9 @@ const page = base({
 
   again() {
     const o = this.data.order;
+    if (!o || !sameSession(this._orderSession, currentSession(store))) return;
     getApp().globalData.repeatOrder = {
+      session: this._orderSession,
       origin: { name: o.origin, latitude: o.originLat, longitude: o.originLng },
       destination: o.destinationPending ? null : { name: o.destination, latitude: o.destinationLat, longitude: o.destinationLng }
     };
@@ -438,7 +442,7 @@ page.onShow = function() {
   const local = getApp().globalData.selectedPlace;
   if (local && local.purpose === 'order-destination') {
     getApp().globalData.selectedPlace = null;
-    this.updateDestination(local.location);
+    if (sameSession(local.session, currentSession(store))) this.updateDestination(local.location);
   }
 };
 
