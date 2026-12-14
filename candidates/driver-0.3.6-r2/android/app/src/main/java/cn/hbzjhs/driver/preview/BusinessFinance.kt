@@ -389,6 +389,8 @@ internal fun BusinessWithdraw(
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf(false) }
     var validation by remember { mutableStateOf("") }
+    var passwordFailCount by rememberSaveable { mutableIntStateOf(0) }
+    var showForgotPrompt by rememberSaveable { mutableStateOf(false) }
     var success by remember { mutableStateOf<JSONObject?>(null) }
     LaunchedEffect(cards.toString()) {
         if (cards.none { it.bText("id") == selectedId })
@@ -524,6 +526,36 @@ internal fun BusinessWithdraw(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
+                if (hasPassword && passwordFailCount >= 3) {
+                    Surface(
+                        color = WarmSoft,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Orange.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) {
+                        Column(
+                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                "交易密码已连续输错 $passwordFailCount 次，忘记密码？",
+                                color = AccentDeep,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BusinessOutlinedButton(
+                                    onClick = { navigate("walletsettings/reset") },
+                                    modifier = Modifier.weight(1f),
+                                ) { Text("找回/重置密码", fontSize = 13.sp) }
+                                BusinessOutlinedButton(
+                                    onClick = { navigate("walletsettings/change") },
+                                    modifier = Modifier.weight(1f),
+                                ) { Text("修改密码", fontSize = 13.sp) }
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 PrimaryButton("提交提现申请", enabled = !busy && hasPassword && cards.isNotEmpty()) {
                     val value = cents()
@@ -559,14 +591,42 @@ internal fun BusinessWithdraw(
                 onFailure = { err ->
                     validation = err
                     password = ""
+                    if (hasPassword && err == "交易密码未设置或不正确") {
+                        passwordFailCount += 1
+                        if (passwordFailCount >= 3) showForgotPrompt = true
+                    }
                 },
             ) { reply ->
                 success = bResult(reply)
                 amount = ""
                 password = ""
+                passwordFailCount = 0
+                showForgotPrompt = false
                 onMessage("提现申请已保存，尚未真实打款")
             }
         }
+    if (showForgotPrompt)
+        DriverDialog(
+            onDismissRequest = { showForgotPrompt = false },
+            title = { Text("忘记交易密码？") },
+            text = {
+                Text(
+                    "您已连续输错 $passwordFailCount 次交易密码。是否前往找回或修改交易密码？",
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                )
+            },
+            confirmButton = {
+                PrimaryButton(
+                    "去重置/修改密码",
+                    onClick = {
+                        showForgotPrompt = false
+                        navigate("walletsettings/reset")
+                    },
+                )
+            },
+            dismissButton = { BusinessTextButton(onClick = { showForgotPrompt = false }) { Text("继续输入") } },
+        )
     if (success != null)
         DriverDialog(
             onDismissRequest = { success = null },

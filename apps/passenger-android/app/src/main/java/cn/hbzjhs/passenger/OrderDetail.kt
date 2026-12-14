@@ -2,6 +2,7 @@ package cn.hbzjhs.passenger
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -117,6 +118,42 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
   val loc = driver?.optJSONObject("location")
   val hasDriverLoc = loc != null && loc.has("latitude") && loc.has("longitude")
   val driverTime = loc?.text("receivedAt")?.takeIf { it.isNotBlank() }?.let { formatTime(it) }
+  val detailScroll = rememberScrollState()
+  var lastSeenStage by rememberSaveable(id) { mutableStateOf(stage) }
+  var stagePopup by rememberSaveable(id) { mutableStateOf("") }
+  var stageFlashText by rememberSaveable(id) { mutableStateOf("") }
+  val distanceConsentObj = o.optJSONObject("distanceConsent")
+  val consentAttention = distanceConsentObj?.let { "${it.text("id")}:${it.text("status")}" }.orEmpty()
+  val pendingConsentId = distanceConsentObj?.takeIf { it.text("status") == "PENDING" }?.text("id").orEmpty()
+  LaunchedEffect(id, stage) {
+    if (stage != lastSeenStage) {
+      val prev = lastSeenStage
+      lastSeenStage = stage
+      detailScroll.animateScrollTo(0)
+      when {
+        stage == "ARRIVED" && prev in listOf("AVAILABLE", "RESERVED", "PREPAY", "PICKUP") -> {
+          stagePopup = "ARRIVED"
+          stageFlashText = "状态已刷新：司机已到达上车点，请核对车牌尽快上车"
+        }
+        stage in listOf("WAIT_PAY", "DONE") && prev in listOf("PICKUP", "ARRIVED", "TRIP") -> {
+          stagePopup = stage
+          stageFlashText = "状态已刷新：司机已确认送达目的地"
+        }
+        else -> {
+          stageFlashText = "订单状态已更新：${stageName(stage)}"
+        }
+      }
+    }
+  }
+  LaunchedEffect(pendingConsentId) {
+    if (pendingConsentId.isNotBlank()) detailScroll.animateScrollTo(0)
+  }
+  LaunchedEffect(stageFlashText) {
+    if (stageFlashText.isNotBlank()) {
+      delay(8_000L)
+      stageFlashText = ""
+    }
+  }
   // Pay and cancel stay pinned to the bottom of the panel so they never need scrolling to find.
   // While the place page has just closed, a fast second tap must not open them either.
   val pinnedActions: @Composable () -> Unit = {
@@ -160,7 +197,7 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
   // content, and a stage or payability change re-opens a collapsed panel so they never stay hidden.
   MapPanelLayout(
     saveKey = passengerOrderMapScope(id),
-    attentionKey = listOf(stage, payable, cancellable, o.optJSONObject("cancelFee")?.text("status")),
+    attentionKey = listOf(stage, payable, cancellable, o.optJSONObject("cancelFee")?.text("status"), consentAttention),
     collapsedLabel = if (payable || cancellable) "显示订单与支付/取消操作" else "显示订单详情",
     map = { mapModifier ->
       val accuracyVal = loc?.optDouble("accuracy") ?: Double.NaN
@@ -181,10 +218,37 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
   Column(
     Modifier
       .fillMaxSize()
-      .verticalScroll(rememberScrollState())
+      .verticalScroll(detailScroll)
       .padding(horizontal = Gap.L, vertical = Gap.M),
     verticalArrangement = Arrangement.spacedBy(Gap.M),
   ) {
+    PassengerTripDistanceCard(o, store, busy)
+    AnimatedVisibility(visible = stageFlashText.isNotBlank()) {
+      Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (stage == "ARRIVED") AccentSoft else BrandSoft,
+        border = BorderStroke(1.dp, if (stage == "ARRIVED") AccentOrange.copy(alpha = 0.6f) else Teal.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Row(
+          Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Box(Modifier.size(8.dp).clip(CircleShape).background(if (stage == "ARRIVED") AccentOrange else Teal))
+          Text(
+            stageFlashText,
+            color = Ink,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+          )
+          IconButton(onClick = { stageFlashText = "" }, modifier = Modifier.size(28.dp)) {
+            Icon(Icons.Default.Close, contentDescription = "关闭提醒", tint = Muted, modifier = Modifier.size(16.dp))
+          }
+        }
+      }
+    }
     if (stage == "DONE") {
       // 已完成订单顶部重点展示金额 Hero，订单信息与联系帮助移至底部统一整理。
       Surface(
@@ -278,7 +342,9 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
         verticalArrangement = Arrangement.spacedBy(Gap.S),
       ) {
         IdentifierButton(id, "订单信息")
-        IconActionButton("联系与帮助", Icons.Default.Call, tint = Success, container = SuccessSoft) { contactPage = true }
+        if (driver == null) {
+          IconActionButton("联系与帮助", Icons.Default.Call, tint = Success, container = SuccessSoft) { contactPage = true }
+        }
       }
     }
     Panel("行程路线") {
@@ -337,7 +403,6 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
       KV("乘车手机号尾号", o.text("phoneTail").ifBlank { "未提供" })
       if (o.text("remark").isNotBlank()) KV("乘客备注", o.text("remark"))
     }
-    PassengerTripDistanceCard(o, store, busy)
     if (stage == "WAIT_CONTINUE")
       Panel("是否继续用车？") {
         ActionButton("继续呼叫其他司机", !busy) {
@@ -634,13 +699,15 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
           verticalAlignment = Alignment.CenterVertically,
         ) {
           IdentifierButton(id, "订单信息")
-          IconActionButton(
-            "联系与帮助",
-            Icons.Default.Call,
-            Modifier.weight(1f).fillMaxHeight(),
-            tint = Success,
-            container = SuccessSoft,
-          ) { contactPage = true }
+          if (driver == null) {
+            IconActionButton(
+              "联系与帮助",
+              Icons.Default.Call,
+              Modifier.weight(1f).fillMaxHeight(),
+              tint = Success,
+              container = SuccessSoft,
+            ) { contactPage = true }
+          }
         }
       }
     ExpandablePanel("订单动态") {
@@ -654,8 +721,50 @@ fun OrderDetail(o: JSONObject, store: PassengerStore, busy: Boolean, openOrder: 
     Spacer(Modifier.height(10.dp))
   }
   }
-  // Block/pay/driver-choice confirmations keep app-wide popups waiting until they close.
-  PassengerModalSlot(dialog.isNotEmpty() || choose != null)
+  // Block/pay/driver-choice/stage-change popups keep app-wide popups waiting until they close.
+  PassengerModalSlot(dialog.isNotEmpty() || choose != null || stagePopup.isNotBlank())
+  if (stagePopup == "ARRIVED") {
+    PassengerModal(
+      title = "司机已到达上车点",
+      onDismiss = { stagePopup = "" },
+      confirmLabel = "我知道了",
+      dismissLabel = "关闭",
+      onConfirm = { stagePopup = "" },
+    ) {
+      if (driver != null) {
+        Text("车牌：${driver.text("plate", "未提供")} · ${driver.text("vehicleModel", "体验车辆")}", fontWeight = FontWeight.Bold, color = Ink)
+      }
+      Text("司机已到达上车点等候，请尽快核对车牌上车。", color = Ink)
+      if (o.text("phoneTail").isNotBlank()) {
+        Text("上车核验尾号：${o.text("phoneTail")}", color = BrandStrong, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+      }
+    }
+  } else if (stagePopup in listOf("WAIT_PAY", "DONE")) {
+    val canPayNow = stage == "WAIT_PAY" && !paid && !(negotiated && o.text("negotiationStatus") != "OFFERED")
+    PassengerModal(
+      title = "已送达目的地",
+      onDismiss = { stagePopup = "" },
+      confirmLabel = if (canPayNow) "去核对并支付" else "查看账单",
+      dismissLabel = "关闭",
+      onConfirm = {
+        stagePopup = ""
+        if (canPayNow) {
+          shownQuote = if (negotiated) QuoteSnapshot.from(o) else null
+          shownPayment = if (negotiated) null else PaymentSnapshot.from(o)
+          dialog = "pay"
+        }
+      },
+    ) {
+      Text(
+        if (canPayNow) "司机已确认送达目的地，请核对本单费用后完成模拟支付。"
+        else "本次行程已顺利到达目的地。",
+        color = Ink,
+      )
+      if (!o.optBoolean("destinationPending")) {
+        FareAmountText(money(o.optLong("fare")), color = BrandStrong, majorSizeSp = 24f)
+      }
+    }
+  }
   if (dialog == "block")
     PassengerDialog(
       onDismissRequest = { dialog = "" },
@@ -1076,7 +1185,7 @@ private fun OrderRouteNode(
   hasNext: Boolean,
 ) {
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 1.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(38.dp).padding(top = 1.dp)) {
       RouteBadgeIcon(pinKind, waypointIndex)
       if (hasNext) Box(Modifier.padding(top = 3.dp).size(width = 2.dp, height = 18.dp).background(Line))
     }

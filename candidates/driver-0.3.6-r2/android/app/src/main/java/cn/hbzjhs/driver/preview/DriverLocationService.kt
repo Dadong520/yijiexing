@@ -331,8 +331,9 @@ class DriverLocationService : Service(), LocationListener {
                         if (generation != serviceGeneration || !LocalApi.isCurrent(credentials)) return@withContext
                         retryDelay = 0L
                         // Anchors windows/resolves candidates, then forwards to the app store.
-                        GrabActions.observeState(credentials, data, from = sharedState, timing = timing)
-                        applyState(data)
+                        if (GrabActions.observeState(credentials, data, from = sharedState, timing = timing)) {
+                            applyState(data)
+                        }
                         }
                     } catch (e: CancellationException) {
                         throw e

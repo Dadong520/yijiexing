@@ -139,12 +139,14 @@ fun PassengerTripDistanceCard(
     val textDark = Color(0xFF212121)
     val textGrey = Color(0xFF757575)
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = AccentSoft,
+        shadowElevation = 4.dp,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, AccentOrange),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -152,42 +154,58 @@ fun PassengerTripDistanceCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = AccentOrange,
+                    ) {
+                        Text(
+                            text = "待确认",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                    Text(
+                        text = actionTitle,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Ink,
+                    )
+                }
                 Text(
-                    text = actionTitle,
-                    fontSize = 16.sp,
+                    text = if (isExpired) "已超时" else "剩余 ${remainingSeconds}秒",
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = warningAmber
-                )
-                Text(
-                    text = if (isExpired) "已超时" else "剩余: ${remainingSeconds}秒",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isExpired) Color.Red else primaryTeal
+                    color = if (isExpired) Danger else BrandStrong,
                 )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text("距离核验：$distanceText (免确认阈值: $thresholdText)", fontSize = 14.sp, color = textDark)
+            Text("距离核验：$distanceText（免确认阈值 $thresholdText）", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Ink)
             Spacer(modifier = Modifier.height(2.dp))
-            Text("原因说明：$reasonText", fontSize = 14.sp, color = textGrey)
+            Text("说明：$reasonText", fontSize = 13.sp, color = Muted)
 
             Spacer(modifier = Modifier.height(14.dp))
 
             if (isExpired) {
-                Button(
-                    onClick = {
-                        store.action("order.detail", JSONObject().put("id", order.optString("id")))
-                    },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = primaryTeal),
-                    shape = RoundedCornerShape(8.dp)
+                GradientButton(
+                    label = "请求已超时，刷新查看最新状态",
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("请求已超时，刷新查看最新状态", fontSize = 14.sp, color = Color.White)
+                    store.action("order.detail", JSONObject().put("id", order.optString("id")))
                 }
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedButton(
                         onClick = {
@@ -197,25 +215,23 @@ fun PassengerTripDistanceCard(
                             showConfirmDialog = true
                         },
                         enabled = !busy,
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(8.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Line),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Ink),
                     ) {
-                        Text("拒绝", fontSize = 14.sp, color = textGrey)
+                        Text("拒绝", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
 
-                    Button(
-                        onClick = {
-                            dialogSnapshotConsentId = consentId
-                            dialogSnapshotStage = currentStage
-                            pendingApprovalChoice = true
-                            showConfirmDialog = true
-                        },
+                    GradientButton(
+                        label = approveBtnText,
                         enabled = !busy,
-                        modifier = Modifier.weight(1.5f).height(44.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = primaryTeal),
-                        shape = RoundedCornerShape(8.dp)
+                        modifier = Modifier.weight(1.6f),
                     ) {
-                        Text(approveBtnText, fontSize = 14.sp, color = Color.White)
+                        dialogSnapshotConsentId = consentId
+                        dialogSnapshotStage = currentStage
+                        pendingApprovalChoice = true
+                        showConfirmDialog = true
                     }
                 }
             }

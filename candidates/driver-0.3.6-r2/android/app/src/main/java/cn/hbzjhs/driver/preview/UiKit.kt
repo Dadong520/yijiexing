@@ -622,10 +622,10 @@ fun CancelActionButton(label: String, modifier: Modifier = Modifier, enabled: Bo
 
 
 @Composable
-fun RouteStops(order: DriverOrder, compact: Boolean = false) {
+fun RouteStops(order: DriverOrder, compact: Boolean = false, prominent: Boolean = false) {
     // Every card, dialog and detail shares one ordered list: origin, each waypoint in original
     // order with completed / next markers, then the destination.
-    OrderStopsList(order, compact)
+    OrderStopsList(order, compact = compact, prominent = prominent)
 }
 
 /** One shared presentation of the passenger's note; renders nothing when there is none. */
@@ -644,7 +644,7 @@ fun PassengerRemarkLine(order: DriverOrder, maxLines: Int = Int.MAX_VALUE) {
         )
 }
 
-/** 全司机端统一分段切换栏：紧凑灰槽 + 白色高亮卡片。 */
+/** 全司机端统一分段切换栏：高对比底槽 + 高亮白块，日夜间均清晰区分未选状态。 */
 @Composable
 fun DriverSegmentTabs(
     items: List<String>,
@@ -653,36 +653,43 @@ fun DriverSegmentTabs(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val trackColor = if (DriverAppearance.isNight) Color(0xFF0F172A) else Color(0xFFE2E8F0)
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(SurfaceMuted)
-            .padding(3.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(trackColor)
+            .border(1.dp, Line, RoundedCornerShape(12.dp))
+            .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items.forEachIndexed { idx, label ->
             val on = idx == selectedIndex
-            Box(
-                Modifier
+            Surface(
+                shape = RoundedCornerShape(9.dp),
+                color = if (on) SurfaceColor else Color.Transparent,
+                shadowElevation = if (on && !DriverAppearance.isNight) 2.dp else 0.dp,
+                border = if (on) BorderStroke(1.2.dp, Green.copy(alpha = 0.55f)) else null,
+                modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 38.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (on) SurfaceColor else Color.Transparent)
-                    .then(if (on) Modifier.border(1.dp, Green.copy(alpha = 0.25f), RoundedCornerShape(8.dp)) else Modifier)
-                    .selectable(selected = on, enabled = enabled, role = Role.Tab, onClick = { onSelect(idx) })
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center,
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .selectable(selected = on, enabled = enabled, role = Role.Tab, onClick = { onSelect(idx) }),
             ) {
-                Text(
-                    label,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                    color = if (!enabled) DisabledText else if (on) GreenStrong else Muted,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
+                Box(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (!enabled) DisabledText else if (on) GreenStrong else Ink.copy(alpha = 0.82f),
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }

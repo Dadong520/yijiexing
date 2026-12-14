@@ -57,24 +57,85 @@ private fun findOrder(payload: JSONObject, orderId: String): JSONObject? {
     return null
 }
 
-@Composable
-fun driverHasPendingDistanceConsent(orderId: String, stage: String, store: ConnectedStore): Boolean {
-    val rawPayload by store.payload.collectAsState()
-    val order = findOrder(rawPayload, orderId) ?: return false
-    val consent = order.optJSONObject("distanceConsent") ?: return false
+enum class DistanceConsentUiState {
+    NONE,
+    PENDING,
+    REJECTED,
+    EXPIRED,
+    APPROVED,
+}
 
+internal fun resolveDistanceConsentState(order: JSONObject?, stage: String, nowMs: Long): DistanceConsentUiState {
+    val consent = order?.optJSONObject("distanceConsent") ?: return DistanceConsentUiState.NONE
     val status = consent.optString("status")
     val expectedStage = consent.optString("expectedStage")
-    if (status != "PENDING" || expectedStage != stage) {
-        return false
+    if (expectedStage != stage) return DistanceConsentUiState.NONE
+    val expiresEpoch = parseIsoToEpochMilli(consent.optString("expiresAt"))
+    val expired = expiresEpoch != null && nowMs >= expiresEpoch
+    return when {
+        status == "PENDING" && !expired -> DistanceConsentUiState.PENDING
+        status == "PENDING" && expired -> DistanceConsentUiState.EXPIRED
+        status == "EXPIRED" -> DistanceConsentUiState.EXPIRED
+        status == "REJECTED" -> DistanceConsentUiState.REJECTED
+        status == "APPROVED" -> DistanceConsentUiState.APPROVED
+        else -> DistanceConsentUiState.NONE
+    }
+}
+
+internal fun driverTripPrimaryActionLabel(
+    stage: Stage,
+    destinationPending: Boolean,
+    hasPendingWaypoints: Boolean,
+    consentState: DistanceConsentUiState,
+): String {
+    if (consentState == DistanceConsentUiState.PENDING) return "等待乘客同意"
+    val reRequest = consentState == DistanceConsentUiState.REJECTED || consentState == DistanceConsentUiState.EXPIRED
+    return when (stage) {
+        Stage.RESERVED -> "出发接驾"
+        Stage.PICKUP -> "到达上车点"
+        Stage.ARRIVED -> when {
+            destinationPending -> "等待乘客补充目的地"
+            reRequest -> "接到乘客，开始行程（重新请求）"
+            else -> "接到乘客，开始行程"
+        }
+        Stage.TRIP -> when {
+            hasPendingWaypoints -> "请先确认途经点"
+            reRequest -> "到达目的地（重新请求）"
+            else -> "到达目的地"
+        }
+        Stage.WAIT_PAY -> "返回听单"
+        Stage.PREPAY,
+        Stage.BID_SENT -> "刷新订单状态"
+        else -> "返回听单"
+    }
+}
+
+@Composable
+fun driverDistanceConsentState(orderId: String, stage: String, store: ConnectedStore): DistanceConsentUiState {
+    val rawPayload by store.payload.collectAsState()
+    val order = findOrder(rawPayload, orderId)
+    val consent = order?.optJSONObject("distanceConsent")
+    val status = consent?.optString("status") ?: ""
+    val expiresIso = consent?.optString("expiresAt") ?: ""
+    var nowMs by remember(orderId, stage, status, expiresIso) { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(orderId, stage, status, expiresIso) {
+        if (status == "PENDING" && expiresIso.isNotBlank()) {
+            val expiresEpoch = parseIsoToEpochMilli(expiresIso)
+            while (expiresEpoch != null && System.currentTimeMillis() < expiresEpoch) {
+                delay(1000L)
+                nowMs = System.currentTimeMillis()
+            }
+            nowMs = System.currentTimeMillis()
+        }
     }
 
-    val expiresEpoch = parseIsoToEpochMilli(consent.optString("expiresAt"))
-    if (expiresEpoch != null && System.currentTimeMillis() >= expiresEpoch) {
-        return false
-    }
-    return true
+    return resolveDistanceConsentState(order, stage, nowMs)
 }
+
+@Composable
+fun driverHasPendingDistanceConsent(orderId: String, stage: String, store: ConnectedStore): Boolean =
+    driverDistanceConsentState(orderId, stage, store) == DistanceConsentUiState.PENDING
 
 @Composable
 fun DriverTripDistanceCard(
@@ -82,6 +143,8 @@ fun DriverTripDistanceCard(
     stage: String,
     store: ConnectedStore,
     onRelocate: (() -> Unit)? = null,
+    onReRequest: (() -> Unit)? = null,
+    reRequestEnabled: Boolean = true,
 ) {
     val rawPayload by store.payload.collectAsState()
     val order = findOrder(rawPayload, orderId) ?: return
@@ -116,21 +179,16 @@ fun DriverTripDistanceCard(
     val typeLabel = if (type == "DROPOFF") "送达" else "接客(上车)"
 
     val expiresEpoch = parseIsoToEpochMilli(consent.optString("expiresAt"))
-    var remainingSeconds by remember(consent.optString("expiresAt")) {
-        mutableStateOf(
-            expiresEpoch?.let { Math.max(0L, (it - System.currentTimeMillis()) / 1000L) } ?: 0L
-        )
-    }
-
-    LaunchedEffect(expiresEpoch) {
-        if (expiresEpoch == null) return@LaunchedEffect
-        while (true) {
-            val diff = (expiresEpoch - System.currentTimeMillis()) / 1000L
-            remainingSeconds = Math.max(0L, diff)
-            if (diff <= 0L) break
-            delay(1000L)
+    val nowMs by produceState(System.currentTimeMillis(), expiresEpoch) {
+        if (expiresEpoch == null) return@produceState
+        while (value < expiresEpoch) {
+            delay(minOf(1_000L, (expiresEpoch - System.currentTimeMillis()).coerceAtLeast(1L)))
+            value = System.currentTimeMillis()
         }
     }
+    val remainingMs = expiresEpoch?.minus(nowMs)?.coerceAtLeast(0L)
+    val remainingSeconds = remainingMs?.let { (it + 999L) / 1_000L }
+    val canShowReRequest = onReRequest != null && expectedStage == stage
 
     val distanceMeters = if (consent.has("distanceMeters") && !consent.isNull("distanceMeters")) {
         "${consent.optInt("distanceMeters")} 米"
@@ -145,11 +203,11 @@ fun DriverTripDistanceCard(
     }
 
     val reasonText = translateDistanceReason(consent.optString("reason"))
-    val isExpired = remainingSeconds <= 0 && expiresEpoch != null
+    val isExpired = remainingMs == 0L
 
     SheetCard {
         when {
-            status == "PENDING" && expectedStage == stage -> {
+            status == "PENDING" && expectedStage == stage && !isExpired -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -162,9 +220,9 @@ fun DriverTripDistanceCard(
                         color = GreenStrong
                     )
                     Pill(
-                        if (isExpired) "已超时失效" else "${remainingSeconds}秒",
-                        if (isExpired) Danger else Warm,
-                        if (isExpired) DangerSoft else WarmSoft,
+                        remainingSeconds?.let { "${it}秒" } ?: "有效期待同步",
+                        Warm,
+                        WarmSoft,
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -187,19 +245,27 @@ fun DriverTripDistanceCard(
             status == "REJECTED" -> {
                 Text("乘客已拒绝本次${typeLabel}确认", fontWeight = FontWeight.Bold, fontSize = DriverType.Title, color = Warm)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("订单维持当前阶段。司机可调整定位或与乘客沟通后，重新移动到位再次申请。", fontSize = DriverType.Body, color = Ink)
-                if (onRelocate != null) {
+                Text("订单维持当前阶段。司机可调整定位或与乘客沟通后，点击下方“重新请求确认”。", fontSize = DriverType.Body, color = Ink)
+                if (canShowReRequest && onReRequest != null) {
                     Spacer(modifier = Modifier.height(8.dp))
+                    PrimaryButton("重新请求确认", enabled = reRequestEnabled, onClick = onReRequest)
+                }
+                if (onRelocate != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     BusinessOutlinedButton(onClick = onRelocate, modifier = Modifier.fillMaxWidth()) {
                         Text("重新定位", fontSize = DriverType.Body)
                     }
                 }
             }
             status == "EXPIRED" || (status == "PENDING" && isExpired) -> {
-                Text("本次确认请求已超时失效", fontWeight = FontWeight.Bold, fontSize = DriverType.Title, color = Danger)
+                Text("乘客长时间未选择，确认请求已失效", fontWeight = FontWeight.Bold, fontSize = DriverType.Title, color = Danger)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("订单维持当前阶段。请核实双方定位后重新发起。", fontSize = DriverType.Body, color = Ink)
-                Spacer(modifier = Modifier.height(8.dp))
+                Text("订单维持当前阶段。请核实双方定位后点击下方“重新请求确认”。", fontSize = DriverType.Body, color = Ink)
+                if (canShowReRequest && onReRequest != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PrimaryButton("重新请求确认", enabled = reRequestEnabled, onClick = onReRequest)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
                 BusinessOutlinedButton(onClick = { store.refresh() }, modifier = Modifier.fillMaxWidth()) {
                     Text("刷新订单状态", fontSize = DriverType.Body)
                 }

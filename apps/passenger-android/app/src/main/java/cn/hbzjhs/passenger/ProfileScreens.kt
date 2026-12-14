@@ -71,86 +71,97 @@ fun ProfileScreen(
       shadowElevation = 2.dp,
       modifier = Modifier.fillMaxWidth(),
     ) {
-      Column(
+      Box(
         Modifier
           .fillMaxWidth()
           .background(Brush.linearGradient(listOf(Teal, BrandStrong)))
           .drawBehind {
             drawCircle(Color.White.copy(alpha = 0.08f), radius = size.height * 0.85f, center = Offset(size.width * 0.92f, 0f))
             drawCircle(Color.White.copy(alpha = 0.06f), radius = size.height * 0.45f, center = Offset(size.width * 0.72f, size.height))
-          }
-          .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+          },
       ) {
-        Row(
-          Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          Box(
-            Modifier
-              .size(54.dp)
-              .clip(CircleShape)
-              .background(Color.White.copy(alpha = 0.92f)),
-            contentAlignment = Alignment.Center,
-          ) {
-            Text(p.text("name", "乘").take(1), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = BrandStrong)
-          }
-          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-              Text(p.text("name", "体验乘客"), fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-              Box(
-                Modifier
-                  .clip(RoundedCornerShape(6.dp))
-                  .background(Color.White.copy(alpha = 0.2f))
-                  .padding(horizontal = 6.dp, vertical = 2.dp)
-              ) {
-                Text(p.text("cityName", "宜昌市"), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-              }
-            }
-            Text(maskedMobile, color = Color.White.copy(alpha = 0.85f), fontSize = TypeScale.Caption)
-          }
-          Box(
-            Modifier
-              .clip(RoundedCornerShape(10.dp))
-              .background(Color.White.copy(alpha = 0.2f))
-              .padding(horizontal = 10.dp, vertical = 6.dp),
-          ) {
-            Text("编辑资料", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
-          }
-        }
-        Row(
+        CarIllustration(
+          modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .offset(x = 18.dp, y = (-6).dp)
+            .size(width = 160.dp, height = 82.dp),
+          body = Color.White.copy(alpha = 0.14f),
+        )
+        Column(
           Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.14f))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(16.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
+          Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Box(
               Modifier
+                .size(54.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.92f)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(p.text("name", "乘").take(1), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = BrandStrong)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(p.text("name", "体验乘客"), fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Box(
+                  Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.White.copy(alpha = 0.2f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                  Text(p.text("cityName", "宜昌市"), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                }
+              }
+              Text(maskedMobile, color = Color.White.copy(alpha = 0.85f), fontSize = TypeScale.Caption)
+            }
+            Box(
+              Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = 0.2f))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+              Text("编辑资料", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
+            }
+          }
+          Row(
+            Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(10.dp))
+              .background(Color.White.copy(alpha = 0.14f))
+              .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Box(
+              Modifier
+                .weight(1f)
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color.White.copy(alpha = 0.16f))
                 .clickable(role = Role.Button) { navigate("coupons") }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-              verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+              contentAlignment = Alignment.Center,
             ) {
               Text("可用卡券 $unusedCoupons 张 ›", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
             }
-            Row(
+            Box(
               Modifier
+                .weight(1f)
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color.White.copy(alpha = 0.16f))
                 .clickable(role = Role.Button) { navigate("points") }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-              verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+              contentAlignment = Alignment.Center,
             ) {
               Text("积分 $pointsBalance 分 ›", color = Color.White, fontSize = TypeScale.Caption, fontWeight = FontWeight.SemiBold)
             }
           }
-          CarIllustration(Modifier.size(width = 58.dp, height = 30.dp), body = Color.White)
         }
       }
     }
@@ -363,9 +374,112 @@ fun FavoritesScreen(state: JSONObject, store: PassengerStore) {
     if (state.rows("favorites").isEmpty()) EmptyCard("尚未保存常用地址", "添加家、公司或经常出行的地点，下次下单直接选择。")
     state.rows("favorites").forEach { f ->
       val isDefault = PassengerDefaults.id(state, "FAVORITE") == f.text("id")
-      PassengerManagedRecord(f.text("label"), f.text("address"), isDefault, busy,
-        onEdit = { edit = f }, onRemove = { remove = f },
-        onDefault = { PassengerDefaults.set(store, "FAVORITE", if (isDefault) null else f.text("id")) })
+      val tag = f.text("label").ifBlank { "常用地点" }
+      Surface(
+        onClick = { if (!busy) PassengerDefaults.set(store, "FAVORITE", if (isDefault) null else f.text("id")) },
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        shadowElevation = 2.dp,
+        border = BorderStroke(if (isDefault) 1.dp else 0.5.dp, if (isDefault) Teal.copy(alpha = 0.45f) else CardBorderSubtle),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(
+          Modifier.padding(horizontal = Gap.L, vertical = Gap.M),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Row(
+              Modifier.weight(1f),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              DefaultRadioDot(
+                selected = isDefault,
+                onClick = if (!busy) ({ PassengerDefaults.set(store, "FAVORITE", if (isDefault) null else f.text("id")) }) else null,
+                labelDescription = if (isDefault) "取消默认" else "设为默认",
+              )
+              Box(
+                Modifier
+                  .clip(RoundedCornerShape(6.dp))
+                  .background(if (isDefault) BrandSoft else SurfaceMuted)
+                  .border(0.5.dp, if (isDefault) Teal.copy(alpha = 0.35f) else Line, RoundedCornerShape(6.dp))
+                  .padding(horizontal = 8.dp, vertical = 3.dp),
+              ) {
+                Text(
+                  tag,
+                  color = if (isDefault) BrandStrong else Ink,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+              if (isDefault) {
+                Text(
+                  "默认上车点",
+                  color = BrandStrong,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold,
+                )
+              }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+              Surface(
+                onClick = { if (!busy) edit = f },
+                enabled = !busy,
+                shape = RoundedCornerShape(8.dp),
+                color = BrandSoft,
+                border = BorderStroke(0.5.dp, Teal.copy(alpha = 0.25f)),
+              ) {
+                Text(
+                  "编辑",
+                  color = BrandStrong,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+              }
+              Surface(
+                onClick = { if (!busy) remove = f },
+                enabled = !busy,
+                shape = RoundedCornerShape(8.dp),
+                color = DangerSoft,
+                border = BorderStroke(0.5.dp, DangerLine),
+              ) {
+                Text(
+                  "删除",
+                  color = Danger,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+              }
+            }
+          }
+          HorizontalDivider(color = DividerTone)
+          Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            RouteBadgeIcon(RoutePinKind.ORIGIN)
+            Text(
+              text = f.text("address"),
+              color = Ink,
+              fontSize = 16.sp,
+              lineHeight = 22.sp,
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f),
+            )
+          }
+        }
+      }
     }
   }
   edit?.let { f ->
@@ -564,8 +678,14 @@ fun ComplaintsScreen(state: JSONObject, store: PassengerStore) {
         Note(formatTime(c.text("createdAt")))
         ExpandablePanel("关联行程", "${o.text("origin")} → ${o.text("destination")}") {
           Note(orderSummary(o))
-          IdentifierButton(o.text("id"))
-          IdentifierButton(c.text("id"), "投诉编号")
+          Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            IdentifierButton(o.text("id"), modifier = Modifier.weight(1f))
+            IdentifierButton(c.text("id"), "投诉编号", modifier = Modifier.weight(1f))
+          }
         }
       }
     }

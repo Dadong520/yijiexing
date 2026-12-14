@@ -183,11 +183,13 @@ fun MapPanelLayout(
   collapsedLabel: String = "显示功能面板",
   halfMapFraction: Float = 0.43f,
   minHalfContent: Dp = 160.dp,
+  state: MapPanelState? = null,
   map: @Composable (Modifier) -> Unit,
   bottomBar: (@Composable () -> Unit)? = null,
   content: @Composable BoxScope.() -> Unit,
 ) {
-  val panel = rememberSaveable(saveKey, saver = MapPanelState.PanelSaver) { MapPanelState(MapPanelValue.Half) }
+  val owned = rememberSaveable(saveKey, saver = MapPanelState.PanelSaver) { MapPanelState(MapPanelValue.Half) }
+  val panel = state ?: owned
   val scope = rememberCoroutineScope()
   val density = LocalDensity.current
   var handlePx by remember { mutableIntStateOf(0) }

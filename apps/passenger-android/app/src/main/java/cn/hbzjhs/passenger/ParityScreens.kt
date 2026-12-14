@@ -126,11 +126,6 @@ private fun SafetyCenter(owner: String) {
   }
   PageColumn {
     SectionTitle("安全中心", "联系人仅保存在本机当前账号，不跨设备同步。")
-    Panel {
-      Text("紧急协助", color = Ink, fontWeight = FontWeight.SemiBold)
-      Note("紧急情况请本人拨打当地报警电话；应用不会自动报警。")
-      DangerButton("打开 110 拨号界面", icon = androidx.compose.material.icons.Icons.Default.Call) { dial("110") }
-    }
     PassengerSectionHeader("安全联系人 · ${contacts.size}/3", if (contacts.size < 3) "＋ 添加" else null) { editId=null; name=""; phone=""; error=""; editing=true }
     if (contacts.isEmpty()) {
       EmptyCard("暂无安全联系人", "按需添加，保存后可手动打开拨号。")
@@ -155,6 +150,11 @@ private fun SafetyCenter(owner: String) {
     ExpandablePanel("安全功能说明", "录音、自动短信与警方联动未接入") {
       Note("联系人不会被自动联系或上传；卸载应用会删除本机记录。")
       Note("录音保护、短信自动发送、警方专网及警务定位联动均未接入。拨号界面打开后，仍需本人确认拨出。")
+    }
+    Panel {
+      Text("紧急协助", color = Ink, fontWeight = FontWeight.SemiBold)
+      Note("紧急情况请本人拨打当地报警电话；应用不会自动报警。")
+      DangerButton("打开 110 拨号界面", icon = androidx.compose.material.icons.Icons.Default.Call) { dial("110") }
     }
   }
   if (editing) PassengerModal(title="安全联系人", onDismiss={editing=false}, confirmLabel="保存到本机", onConfirm={

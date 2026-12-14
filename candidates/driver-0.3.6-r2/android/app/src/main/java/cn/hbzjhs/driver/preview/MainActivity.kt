@@ -491,11 +491,7 @@ private fun ConnectedApp(store: ConnectedStore, state: DriverState) {
         }
         when (GrabActions.availability(account, order)) {
             GrabAvailability.CAN_GRAB ->
-                confirm =
-                    CoreConfirm("确认抢单", NavigationSessionRules.routeSummary(order) + "\n\n" + COMPETITION_NOTE, "确认抢单") {
-                        // Re-checked at click time: an expired window or another round is refused.
-                        GrabActions.submit(competitionKey(account, order.id, competition), foreground = true)?.let(::message)
-                    }
+                GrabActions.submit(competitionKey(account, order.id, competition), foreground = true)?.let(::message)
             GrabAvailability.COMPETING -> message("已在竞抢中，等待派单结果")
             GrabAvailability.CLOSED_WAITING -> {
                 message("本轮已截止，等待服务端派单结果")
